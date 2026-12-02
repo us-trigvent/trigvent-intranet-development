@@ -1,77 +1,132 @@
-import { useState } from "react";
-import { BriefcaseBusiness, FolderPlus, Send } from "lucide-react";
+import { useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { useFormik } from "formik";
+import { BriefcaseBusiness, FolderPlus, Loader2, Send } from "lucide-react";
+
+import MultiSelectDropdown from "../components/common/MultiSelectDropdown";
+import { useToast } from "../components/ToastProvider";
+import { fetchEmployees } from "../redux/actions/employeeActions";
+import { fetchCurrencies, fetchProjectTags } from "../redux/actions/lookupActions";
+import { createProject } from "../redux/actions/projectActions";
+import {
+  clearProjectStatus,
+  clearProjectError,
+  clearProjectSuccess,
+} from "../redux/slices/projectSlice";
+import { projectValidationSchema } from "../validations/projectValidation";
 
 const inputClass =
   "w-full rounded-xl border border-border-default bg-white px-3.5 py-2.5 text-sm text-brand-navy outline-none transition placeholder:text-neutral-400 focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/10 disabled:cursor-not-allowed disabled:bg-surface-muted";
 
-const initialForm = {
+const initialValues = {
   projectName: "",
   clientCode: "",
   description: "",
-  tags: "",
+  tags: [],
   po: "",
-  teamMembers: "",
-  salesManager: "",
+  teamMembers: [],
+  salesManagers: [],
   currency: "",
   dealAmount: "",
   type: "",
 };
 
-const teamMembers = [
-  "Rahul Gupta",
-  "Priya Sharma",
-  "Amit Kumar",
-  "Neha Singh",
-];
+const employeeId = (employee) => employee.id ?? employee.employee_id;
+
+const employeeName = (employee) =>
+  employee.employee_name ||
+  employee.name ||
+  employee.full_name ||
+  [employee.first_name, employee.last_name].filter(Boolean).join(" ") ||
+  "Unnamed employee";
+
+const Field = ({ label, name, required, children, error }) => (
+  <div>
+    <label
+      id={`${name}-label`}
+      htmlFor={name}
+      className="mb-2 block text-sm font-medium text-text-secondary"
+    >
+      {label}
+      {required && <span className="ml-1 text-danger">*</span>}
+    </label>
+    {children}
+    {error && <p className="mt-1.5 text-xs text-danger">{error}</p>}
+  </div>
+);
 
 export default function AddProject() {
-  const [form, setForm] = useState(initialForm);
-  const [errors, setErrors] = useState({});
-  const [message, setMessage] = useState("");
+  const dispatch = useDispatch();
+  const { showToast } = useToast();
+  const { creating } = useSelector((state) => state.projects);
+  const {
+    records: employees,
+    loading: employeesLoading,
+    error: employeesError,
+  } = useSelector((state) => state.employees);
+  const { currencies, projectTags } = useSelector((state) => state.lookups);
 
-  const updateField = (field, value) => {
-    setForm((current) => ({ ...current, [field]: value }));
-    setErrors((current) => ({ ...current, [field]: "" }));
-    setMessage("");
+  useEffect(() => {
+    dispatch(clearProjectStatus());
+    dispatch(fetchEmployees({ page: 1, per_page: 100 }));
+    dispatch(fetchCurrencies());
+    dispatch(fetchProjectTags());
+  }, [dispatch]);
+
+  const formik = useFormik({
+    initialValues,
+    validationSchema: projectValidationSchema,
+    onSubmit: async (values, { resetForm }) => {
+      const result = await dispatch(
+        createProject({
+          name: values.projectName.trim(),
+          client_code: values.clientCode.trim(),
+          description: values.description.trim(),
+          tags: values.tags,
+          po: Number(values.po),
+          assign_to: values.teamMembers.map(Number),
+          sales_assign_to: values.salesManagers.map(Number),
+          currency: values.currency,
+          deal_amount: Number(values.dealAmount).toFixed(2),
+          type: values.type,
+        }),
+      );
+
+      if (createProject.fulfilled.match(result)) {
+        showToast({
+          type: "success",
+          title: "Project Added",
+          message:
+            result.payload?.message || "Project created successfully.",
+        });
+        resetForm();
+      } else {
+        showToast({
+          type: "error",
+          title: "Failed to Add Project",
+          message:
+            typeof result.payload === "string"
+              ? result.payload
+              : "Something went wrong while adding the project.",
+        });
+      }
+    },
+  });
+
+  const handleChange = (event) => {
+    dispatch(clearProjectError());
+    dispatch(clearProjectSuccess());
+    formik.handleChange(event);
   };
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
-
-    const requiredFields = [
-      "projectName",
-      "description",
-      "po",
-      "salesManager",
-      "currency",
-      "dealAmount",
-      "type",
-    ];
-
-    const nextErrors = {};
-    requiredFields.forEach((field) => {
-      if (!String(form[field]).trim()) nextErrors[field] = "This field is required.";
-    });
-
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) {
-      setMessage("");
-      return;
-    }
-
-    setMessage("Project added successfully.");
+  const handleMultipleChange = (field, values) => {
+    dispatch(clearProjectError());
+    dispatch(clearProjectSuccess());
+    formik.setFieldValue(field, values);
   };
 
-  const Field = ({ label, name, required, children, error }) => (
-    <div>
-      <label htmlFor={name} className="mb-2 block text-sm font-medium text-text-secondary">
-        {label}
-        {required && <span className="ml-1 text-danger">*</span>}
-      </label>
-      {children}
-      {error && <p className="mt-1.5 text-xs text-danger">{error}</p>}
-    </div>
-  );
+  const fieldError = (name) =>
+    formik.touched[name] ? formik.errors[name] : undefined;
 
   return (
     <div className="min-h-screen bg-page px-4 pb-8 pt-20 sm:px-6 lg:px-8 lg:pt-8">
@@ -108,35 +163,35 @@ export default function AddProject() {
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} noValidate>
+        <form onSubmit={formik.handleSubmit} noValidate>
           <div className="grid grid-cols-1 gap-x-6 gap-y-5 p-5 sm:p-6 lg:grid-cols-2 lg:p-7">
-            <Field label="Project Name" name="projectName" required error={errors.projectName}>
+            <Field label="Project Name" name="projectName" required error={fieldError("projectName")}>
               <input
+                {...formik.getFieldProps("projectName")}
                 id="projectName"
-                value={form.projectName}
-                onChange={(event) => updateField("projectName", event.target.value)}
+                onChange={handleChange}
                 placeholder="Enter project name"
                 className={inputClass}
               />
             </Field>
 
-            <Field label="Client Code" name="clientCode">
+            <Field label="Client Code" name="clientCode" error={fieldError("clientCode")}>
               <input
+                {...formik.getFieldProps("clientCode")}
                 id="clientCode"
-                value={form.clientCode}
-                onChange={(event) => updateField("clientCode", event.target.value)}
+                onChange={handleChange}
                 placeholder="Enter client code"
                 className={inputClass}
               />
             </Field>
 
             <div className="lg:col-span-2">
-              <Field label="Description" name="description" required error={errors.description}>
+              <Field label="Description" name="description" required error={fieldError("description")}>
                 <textarea
+                  {...formik.getFieldProps("description")}
                   id="description"
                   rows={4}
-                  value={form.description}
-                  onChange={(event) => updateField("description", event.target.value)}
+                  onChange={handleChange}
                   placeholder="Describe the project..."
                   className={`${inputClass} resize-y`}
                 />
@@ -144,88 +199,115 @@ export default function AddProject() {
             </div>
 
             <div className="lg:col-span-2">
-              <Field label="Tags" name="tags">
-                <input
+              <Field label="Tags" name="tags" error={projectTags.error || fieldError("tags")}>
+                <MultiSelectDropdown
                   id="tags"
-                  value={form.tags}
-                  onChange={(event) => updateField("tags", event.target.value)}
-                  placeholder="Enter tags"
-                  className={inputClass}
+                  labelId="tags-label"
+                  options={projectTags.records}
+                  values={formik.values.tags}
+                  onChange={(values) => handleMultipleChange("tags", values)}
+                  placeholder="Select project tags"
+                  loading={projectTags.loading}
                 />
               </Field>
             </div>
 
-            <Field label="Select PO" name="po" required error={errors.po}>
-              <select id="po" value={form.po} onChange={(event) => updateField("po", event.target.value)} className={inputClass}>
-                <option value="">Select PO</option>
-                <option value="PO-001">PO-001</option>
-                <option value="PO-002">PO-002</option>
-                <option value="PO-003">PO-003</option>
-              </select>
-            </Field>
-
-            <Field label="Select Team Members" name="teamMembers">
-              <select id="teamMembers" value={form.teamMembers} onChange={(event) => updateField("teamMembers", event.target.value)} className={inputClass}>
-                <option value="">Select Team Members</option>
-                {teamMembers.map((member) => (
-                  <option key={member} value={member}>{member}</option>
+            <Field label="Project Owner (PO)" name="po" required error={employeesError || fieldError("po")}>
+              <select
+                {...formik.getFieldProps("po")}
+                id="po"
+                onChange={handleChange}
+                className={inputClass}
+                disabled={employeesLoading}
+              >
+                <option value="">
+                  {employeesLoading ? "Loading employees..." : "Select Project Owner"}
+                </option>
+                {employees.map((employee) => (
+                  <option key={employeeId(employee)} value={employeeId(employee)}>
+                    {employeeName(employee)}
+                  </option>
                 ))}
               </select>
             </Field>
 
-            <Field label="Select Sales Managers" name="salesManager" required error={errors.salesManager}>
-              <select id="salesManager" value={form.salesManager} onChange={(event) => updateField("salesManager", event.target.value)} className={inputClass}>
-                <option value="">Select Sales Manager</option>
-                <option value="sales-manager-1">Sales Manager 1</option>
-                <option value="sales-manager-2">Sales Manager 2</option>
+            <Field label="Select Team Members" name="teamMembers" error={employeesError || fieldError("teamMembers")}>
+              <MultiSelectDropdown
+                id="teamMembers"
+                labelId="teamMembers-label"
+                options={employees.map((employee) => ({
+                  id: employeeId(employee),
+                  name: employeeName(employee),
+                }))}
+                values={formik.values.teamMembers}
+                onChange={(values) => handleMultipleChange("teamMembers", values)}
+                placeholder="Select team members"
+                loading={employeesLoading}
+              />
+            </Field>
+
+            <Field label="Select Sales Managers" name="salesManagers" required error={employeesError || fieldError("salesManagers")}>
+              <MultiSelectDropdown
+                id="salesManagers"
+                labelId="salesManagers-label"
+                options={employees.map((employee) => ({
+                  id: employeeId(employee),
+                  name: employeeName(employee),
+                }))}
+                values={formik.values.salesManagers}
+                onChange={(values) => handleMultipleChange("salesManagers", values)}
+                placeholder="Select sales managers"
+                loading={employeesLoading}
+              />
+            </Field>
+
+            <Field label="Currency" name="currency" required error={currencies.error || fieldError("currency")}>
+              <select
+                {...formik.getFieldProps("currency")}
+                id="currency"
+                onChange={handleChange}
+                className={inputClass}
+                disabled={currencies.loading}
+              >
+                <option value="">
+                  {currencies.loading ? "Loading currencies..." : "Select Currency"}
+                </option>
+                {currencies.records.map((currency) => (
+                  <option key={currency.id} value={currency.code || currency.id}>{currency.name}</option>
+                ))}
               </select>
             </Field>
 
-            <Field label="Currency" name="currency" required error={errors.currency}>
-              <select id="currency" value={form.currency} onChange={(event) => updateField("currency", event.target.value)} className={inputClass}>
-                <option value="">Select Currency</option>
-                <option value="INR">INR</option>
-                <option value="USD">USD</option>
-                <option value="EUR">EUR</option>
-                <option value="GBP">GBP</option>
-              </select>
-            </Field>
-
-            <Field label="Deal Amount" name="dealAmount" required error={errors.dealAmount}>
+            <Field label="Deal Amount" name="dealAmount" required error={fieldError("dealAmount")}>
               <input
+                {...formik.getFieldProps("dealAmount")}
                 id="dealAmount"
                 type="number"
                 min="0"
-                value={form.dealAmount}
-                onChange={(event) => updateField("dealAmount", event.target.value)}
+                step="any"
+                onChange={handleChange}
                 placeholder="Enter deal amount"
                 className={inputClass}
               />
             </Field>
 
-            <Field label="Type" name="type" required error={errors.type}>
-              <select id="type" value={form.type} onChange={(event) => updateField("type", event.target.value)} className={inputClass}>
+            <Field label="Type" name="type" required error={fieldError("type")}>
+              <select {...formik.getFieldProps("type")} id="type" onChange={handleChange} className={inputClass}>
                 <option value="">Select Type</option>
-                <option value="Fixed Price">Fixed Price</option>
-                <option value="Time and Material">Time & Material</option>
-                <option value="Retainer">Retainer</option>
+                <option value="1">Fixed</option>
+                <option value="2">Hourly</option>
               </select>
             </Field>
           </div>
 
-          {message && (
-            <p role="status" className="mx-5 mb-5 rounded-xl border border-brand-teal-soft bg-brand-teal-soft px-4 py-3 text-sm text-brand-teal-dark sm:mx-7">
-              {message}
-            </p>
-          )}
-
           <div className="flex justify-end border-t border-border-default px-5 py-4 sm:px-7">
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-xl bg-brand-teal px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-brand-teal-dark focus:outline-none focus:ring-4 focus:ring-brand-teal/20"
+              disabled={creating || formik.isSubmitting}
+              className="inline-flex items-center gap-2 rounded-xl bg-brand-teal px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-brand-teal-dark focus:outline-none focus:ring-4 focus:ring-brand-teal/20 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <Send size={17} />
-              Add Project
+              {creating ? <Loader2 size={17} className="animate-spin" /> : <Send size={17} />}
+              {creating ? "Adding Project..." : "Add Project"}
             </button>
           </div>
         </form>

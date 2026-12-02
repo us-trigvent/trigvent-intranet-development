@@ -1,12 +1,16 @@
 
 import { createSlice } from "@reduxjs/toolkit";
-import { createProject } from "../actions/projectActions";
+import { createProject, fetchProjectById } from "../actions/projectActions";
 
 const initialState = {
     creating: false,
     project: null,
     error: null,
     success: null,
+    projectDetail: null,
+    projectDetailLoading: false,
+    projectDetailError: null,
+    currentProjectDetailRequestId: null,
 };
 
 const projectSlice = createSlice({
@@ -26,6 +30,12 @@ const projectSlice = createSlice({
             state.error = null;
             state.success = null;
             state.project = null;
+        },
+        clearProjectDetail: (state) => {
+            state.projectDetail = null;
+            state.projectDetailLoading = false;
+            state.projectDetailError = null;
+            state.currentProjectDetailRequestId = null;
         },
     },
 
@@ -55,6 +65,39 @@ const projectSlice = createSlice({
                 state.error =
                     action.payload || "Failed to create project.";
             });
+
+        builder
+            .addCase(fetchProjectById.pending, (state, action) => {
+                state.projectDetail = null;
+                state.projectDetailLoading = true;
+                state.projectDetailError = null;
+                state.currentProjectDetailRequestId = action.meta.requestId;
+            })
+            .addCase(fetchProjectById.fulfilled, (state, action) => {
+                if (
+                    state.currentProjectDetailRequestId !== action.meta.requestId
+                ) {
+                    return;
+                }
+
+                state.projectDetail = action.payload;
+                state.projectDetailLoading = false;
+                state.projectDetailError = null;
+                state.currentProjectDetailRequestId = null;
+            })
+            .addCase(fetchProjectById.rejected, (state, action) => {
+                if (
+                    state.currentProjectDetailRequestId !== action.meta.requestId
+                ) {
+                    return;
+                }
+
+                state.projectDetailLoading = false;
+                state.projectDetailError = action.meta.aborted
+                    ? null
+                    : action.payload || "Failed to fetch project details.";
+                state.currentProjectDetailRequestId = null;
+            });
     },
 });
 
@@ -62,6 +105,7 @@ export const {
     clearProjectError,
     clearProjectSuccess,
     clearProjectStatus,
+    clearProjectDetail,
 } = projectSlice.actions;
 
 export default projectSlice.reducer;

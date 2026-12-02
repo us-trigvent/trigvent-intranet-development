@@ -7,6 +7,8 @@ const lookupRows = (payload, collection) => {
     departments: "department",
     designations: "designation",
     cities: "city",
+    currencies: "currency",
+    project_tags: "project_tag",
   }[collection];
   const rows = [
     payload?.data?.data,
@@ -20,15 +22,35 @@ const lookupRows = (payload, collection) => {
   }
 
   return rows
-    .map((item) => ({
-      id: item?.id ?? item?.value,
-      name:
-        item?.name ??
-        item?.title ??
-        item?.label ??
-        item?.[`${singular}_name`] ??
-        item?.[singular],
-    }))
+    .map((item) => {
+      if (typeof item === "string") {
+        return { id: item, name: item };
+      }
+
+      const id =
+        item?.id ??
+        item?.value ??
+        item?.currency_code ??
+        item?.project_tag_id ??
+        item?.code;
+      const currencyCode =
+        collection === "currencies"
+          ? item?.currency_code ?? item?.code
+          : undefined;
+
+      return {
+        id,
+        ...(currencyCode ? { code: String(currencyCode) } : {}),
+        name:
+          item?.name ??
+          item?.title ??
+          item?.label ??
+          item?.[`${singular}_name`] ??
+          item?.[singular] ??
+          item?.currency_code ??
+          item?.code,
+      };
+    })
     .filter(
       (item) =>
         item.id !== undefined &&
@@ -96,4 +118,21 @@ export const fetchCities = createAsyncThunk(
       { search, page: 1, per_page: 100, state_id: stateId },
       rejectWithValue
     )
+);
+
+export const fetchCurrencies = createAsyncThunk(
+    "lookups/fetchCurrencies",
+    async (_, { rejectWithValue }) =>
+      fetchLookup("/lookups/currencies", "currencies", undefined, rejectWithValue)
+);
+
+export const fetchProjectTags = createAsyncThunk(
+    "lookups/fetchProjectTags",
+    async (_, { rejectWithValue }) =>
+      fetchLookup(
+        "/lookups/project-tags",
+        "project_tags",
+        undefined,
+        rejectWithValue
+      )
 );

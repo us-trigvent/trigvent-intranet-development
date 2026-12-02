@@ -1,8 +1,10 @@
 import { createSlice } from "@reduxjs/toolkit";
 import {
   fetchCities,
+  fetchCurrencies,
   fetchDepartments,
   fetchDesignations,
+  fetchProjectTags,
   fetchStates,
 } from "../actions/lookupActions";
 
@@ -20,6 +22,8 @@ const lookupSlice = createSlice({
     departments: { ...initialLookup },
     designations: { ...initialLookup },
     cities: { ...initialLookup },
+    currencies: { ...initialLookup },
+    projectTags: { ...initialLookup },
   },
   reducers: {
     clearDesignations: (state) => {
@@ -59,6 +63,8 @@ const lookupSlice = createSlice({
     addLookupCases(fetchDepartments, "departments");
     addLookupCases(fetchDesignations, "designations");
     addLookupCases(fetchCities, "cities");
+    addLookupCases(fetchCurrencies, "currencies");
+    addLookupCases(fetchProjectTags, "projectTags");
   },
 });
 

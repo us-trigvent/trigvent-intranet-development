@@ -24,6 +24,7 @@ import AddLeave from "../pages/AddLeave";
 import LeaveListing from "../pages/LeaveListing";
 import Attendance from "../pages/Attendance";
 import Projects from "../pages/Projects";
+import ProjectDetails from "../pages/ProjectDetails";
 import Tasks from "../pages/Tasks";
 import AddCompOffCredit from "../pages/AddCompOffCredit";
 import Settings from "../pages/Settings";
@@ -152,6 +153,14 @@ export const router = createBrowserRouter([
       {
         path: "projects",
         element: <Projects />,
+      },
+      {
+        path: "projects/listing",
+        element: <Projects />,
+      },
+      {
+        path: "projects/view/:projectId",
+        element: <ProjectDetails />,
       },
       {
         path: "projects/add",
