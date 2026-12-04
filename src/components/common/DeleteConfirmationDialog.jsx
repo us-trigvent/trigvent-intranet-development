@@ -5,10 +5,13 @@ export default function DeleteConfirmationDialog({
   open,
   onClose,
   onConfirm,
+  icon: Icon = Trash2,
+  iconClassName = "bg-danger-soft text-danger",
   title = "Delete record?",
   itemName = "",
   description = "",
   confirmLabel = "Delete",
+  loadingLabel = "Deleting...",
   loading = false,
 }) {
   if (!open) return null;
@@ -38,8 +41,10 @@ export default function DeleteConfirmationDialog({
         </div>
 
         <div className="px-6 pb-6">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-danger-soft text-danger">
-            <Trash2 size={23} />
+          <div
+            className={`flex h-12 w-12 items-center justify-center rounded-xl ${iconClassName}`}
+          >
+            <Icon size={23} />
           </div>
           <h2 id="delete-confirmation-title" className="mt-4 text-lg font-semibold text-brand-navy">
             {title}
@@ -64,7 +69,7 @@ export default function DeleteConfirmationDialog({
               className="min-w-24"
             >
               {loading && <Loader2 size={16} className="animate-spin" />}
-              {loading ? "Deleting..." : confirmLabel}
+              {loading ? loadingLabel : confirmLabel}
             </Button>
           </div>
         </div>

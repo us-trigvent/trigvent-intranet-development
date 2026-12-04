@@ -1,10 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Archive, BriefcaseBusiness, Eye, Flag, Pencil } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  BriefcaseBusiness,
+  Eye,
+  Flag,
+  Pencil,
+} from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import axiosInstance from "../api/axiosInstance";
 import Button from "../components/common/Button";
 import DataTable from "../components/common/DataTable";
+import DeleteConfirmationDialog from "../components/common/DeleteConfirmationDialog";
+import { useToast } from "../components/ToastProvider";
 
 const DEFAULT_PER_PAGE = 25;
 const selectClass =
@@ -65,7 +74,10 @@ const formatTags = (tags) => {
 export default function Projects() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { showToast } = useToast();
   const [projects, setProjects] = useState([]);
+  const [pendingProjectAction, setPendingProjectAction] = useState(null);
+  const [projectActionLoadingId, setProjectActionLoadingId] = useState(null);
   const [pagination, setPagination] = useState({
     currentPage: 1,
     perPage: DEFAULT_PER_PAGE,
@@ -177,6 +189,51 @@ export default function Projects() {
     }
   }, []);
 
+  const handleArchiveProject = async () => {
+    const { project, action } = pendingProjectAction || {};
+    if (
+      !project ||
+      project.id === undefined ||
+      project.id === null ||
+      projectActionLoadingId !== null
+    ) {
+      return;
+    }
+
+    const isUnarchiving = action === "unarchive";
+    const actionLabel = isUnarchiving ? "unarchive" : "archive";
+    setProjectActionLoadingId(project.id);
+    try {
+      const { data } = await axiosInstance.post(
+        `/projects/${encodeURIComponent(project.id)}/${actionLabel}`,
+      );
+      if (data?.success === false) {
+        throw new Error(data.message || `Failed to ${actionLabel} project.`);
+      }
+
+      showToast({
+        type: "success",
+        title: `Project ${isUnarchiving ? "Unarchived" : "Archived"}`,
+        message:
+          data?.message ||
+          `Project ${isUnarchiving ? "unarchived" : "archived"} successfully.`,
+      });
+      setPendingProjectAction(null);
+      setReloadKey((current) => current + 1);
+    } catch (requestError) {
+      showToast({
+        type: "error",
+        title: `Unable to ${actionLabel} project`,
+        message: getErrorMessage(
+          requestError,
+          `Failed to ${actionLabel} project.`,
+        ),
+      });
+    } finally {
+      setProjectActionLoadingId(null);
+    }
+  };
+
   useEffect(() => {
     const controller = new AbortController();
     Promise.resolve().then(() => {
@@ -253,50 +310,70 @@ export default function Projects() {
       headerName: "Action",
       align: "center",
       cellSx: { minWidth: 190 },
-      render: (_, project) => (
-        <div className="flex items-center justify-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            title="View project"
-            aria-label={`View ${project.name || "project"}`}
-            onClick={() =>
-              navigate(`/projects/view/${encodeURIComponent(project.id)}`)
-            }
-            disabled={project.id === undefined || project.id === null}
-            className="text-blue-600 hover:bg-blue-50 focus-visible:ring-blue-500"
-          >
-            <Eye size={18} />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Edit project"
-            aria-label={`Edit ${project.name || "project"}`}
-            className="text-green-700 hover:bg-green-50 focus-visible:ring-green-600"
-          >
-            <Pencil size={18} />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Archive project"
-            aria-label={`Archive ${project.name || "project"}`}
-            className="text-red-600 hover:bg-red-50 focus-visible:ring-red-500"
-          >
-            <Archive size={18} />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Project milestones"
-            aria-label={`Milestones for ${project.name || "project"}`}
-            className="text-cyan-600 hover:bg-cyan-50 focus-visible:ring-cyan-500"
-          >
-            <Flag size={18} />
-          </Button>
-        </div>
-      ),
+      render: (_, project) => {
+        const isUnarchiving = archive === "1";
+        const ArchiveActionIcon = isUnarchiving ? ArchiveRestore : Archive;
+
+        return (
+          <div className="flex items-center justify-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              title="View project"
+              aria-label={`View ${project.name || "project"}`}
+              onClick={() =>
+                navigate(`/projects/view/${encodeURIComponent(project.id)}`)
+              }
+              disabled={project.id === undefined || project.id === null}
+              className="text-blue-600 hover:bg-blue-50 focus-visible:ring-blue-500"
+            >
+              <Eye size={18} />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              title="Edit project"
+              aria-label={`Edit ${project.name || "project"}`}
+              className="text-green-700 hover:bg-green-50 focus-visible:ring-green-600"
+            >
+              <Pencil size={18} />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              title={`${isUnarchiving ? "Unarchive" : "Archive"} project`}
+              aria-label={`${isUnarchiving ? "Unarchive" : "Archive"} ${project.name || "project"}`}
+              className={
+                isUnarchiving
+                  ? "text-brand-teal-dark hover:bg-brand-teal-soft focus-visible:ring-brand-teal"
+                  : "text-red-600 hover:bg-red-50 focus-visible:ring-red-500"
+              }
+              onClick={() =>
+                setPendingProjectAction({
+                  project,
+                  action: isUnarchiving ? "unarchive" : "archive",
+                })
+              }
+              disabled={
+                project.id === undefined ||
+                project.id === null ||
+                projectActionLoadingId === project.id
+              }
+            >
+              <ArchiveActionIcon size={18} />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              title="Project milestones"
+              aria-label={`Milestones for ${project.name || "project"}`}
+              className="text-cyan-600 hover:bg-cyan-50 focus-visible:ring-cyan-500"
+            >
+              <Flag size={18} />
+            </Button>
+          </div>
+        );
+      },
     },
   ];
 
@@ -410,6 +487,41 @@ export default function Projects() {
           }}
         />
       </section>
+      <DeleteConfirmationDialog
+        open={Boolean(pendingProjectAction)}
+        onClose={() => setPendingProjectAction(null)}
+        onConfirm={handleArchiveProject}
+        icon={
+          pendingProjectAction?.action === "unarchive"
+            ? ArchiveRestore
+            : Archive
+        }
+        iconClassName={
+          pendingProjectAction?.action === "unarchive"
+            ? "bg-brand-teal-soft text-brand-teal-dark"
+            : "bg-warning-soft text-warning-dark"
+        }
+        title={
+          pendingProjectAction?.action === "unarchive"
+            ? "Unarchive Project?"
+            : "Archive Project?"
+        }
+        itemName={pendingProjectAction?.project?.name || ""}
+        description={
+          pendingProjectAction?.action === "unarchive"
+            ? `Are you sure you want to unarchive project "${pendingProjectAction.project.name || ""}"? It will return to the active project listing.`
+            : `Are you sure you want to archive project "${pendingProjectAction?.project?.name || ""}"? It will be removed from the active project listing.`
+        }
+        confirmLabel={
+          pendingProjectAction?.action === "unarchive" ? "Unarchive" : "Archive"
+        }
+        loadingLabel={
+          pendingProjectAction?.action === "unarchive"
+            ? "Unarchiving..."
+            : "Archiving..."
+        }
+        loading={projectActionLoadingId !== null}
+      />
     </div>
   );
 }
