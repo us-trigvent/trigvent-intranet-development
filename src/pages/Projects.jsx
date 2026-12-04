@@ -367,6 +367,13 @@ export default function Projects() {
               size="icon"
               title="Project milestones"
               aria-label={`Milestones for ${project.name || "project"}`}
+              onClick={() =>
+                navigate(
+                  `/projects/${encodeURIComponent(project.id)}/milestones`,
+                  { state: { projectName: project.name || "" } },
+                )
+              }
+              disabled={project.id === undefined || project.id === null}
               className="text-cyan-600 hover:bg-cyan-50 focus-visible:ring-cyan-500"
             >
               <Flag size={18} />

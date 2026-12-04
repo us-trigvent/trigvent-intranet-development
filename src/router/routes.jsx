@@ -25,6 +25,8 @@ import LeaveListing from "../pages/LeaveListing";
 import Attendance from "../pages/Attendance";
 import Projects from "../pages/Projects";
 import ProjectDetails from "../pages/ProjectDetails";
+import ProjectMilestones from "../pages/ProjectMilestones";
+import AddProjectMilestone from "../pages/AddProjectMilestone";
 import Tasks from "../pages/Tasks";
 import AddCompOffCredit from "../pages/AddCompOffCredit";
 import Settings from "../pages/Settings";
@@ -161,6 +163,14 @@ export const router = createBrowserRouter([
       {
         path: "projects/view/:projectId",
         element: <ProjectDetails />,
+      },
+      {
+        path: "projects/:projectId/milestones",
+        element: <ProjectMilestones />,
+      },
+      {
+        path: "projects/:projectId/milestones/add",
+        element: <AddProjectMilestone />,
       },
       {
         path: "projects/add",
