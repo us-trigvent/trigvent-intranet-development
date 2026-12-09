@@ -1,13 +1,22 @@
 import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useFormik } from "formik";
-import { BriefcaseBusiness, FolderPlus, Loader2, Send } from "lucide-react";
+import {
+  ArrowLeft,
+  BriefcaseBusiness,
+  FolderPlus,
+  Loader2,
+  Send,
+} from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
 
+import axiosInstance from "../api/axiosInstance";
+import Button from "../components/common/Button";
 import MultiSelectDropdown from "../components/common/MultiSelectDropdown";
 import { useToast } from "../components/ToastProvider";
 import { fetchEmployees } from "../redux/actions/employeeActions";
 import { fetchCurrencies, fetchProjectTags } from "../redux/actions/lookupActions";
-import { createProject } from "../redux/actions/projectActions";
+import { createProject, fetchProjectById } from "../redux/actions/projectActions";
 import {
   clearProjectStatus,
   clearProjectError,
@@ -40,6 +49,140 @@ const employeeName = (employee) =>
   [employee.first_name, employee.last_name].filter(Boolean).join(" ") ||
   "Unnamed employee";
 
+const readFirstValue = (record, keys) => {
+  for (const key of keys) {
+    const value = record?.[key];
+    if (
+      value !== undefined &&
+      value !== null &&
+      value !== "" &&
+      (!Array.isArray(value) || value.length > 0)
+    ) {
+      return value;
+    }
+  }
+  return undefined;
+};
+
+const relationId = (value) => {
+  if (value && typeof value === "object") {
+    const relatedRecord =
+      value.employee ||
+      value.user ||
+      value.sales_manager ||
+      value.sales_assignee ||
+      value.owner ||
+      value;
+    return (
+      relatedRecord.id ??
+      relatedRecord.employee_id ??
+      relatedRecord.pivot?.employee_id ??
+      relatedRecord.project_tag_id ??
+      relatedRecord.tag_id ??
+      relatedRecord.value
+    );
+  }
+  return value;
+};
+
+const relationIds = (value) =>
+  (Array.isArray(value) ? value : value === undefined || value === null ? [] : [value])
+    .map(relationId)
+    .filter((id) => id !== undefined && id !== null)
+    .map(String);
+
+const employeeOptionId = (value, employees) => {
+  const id = relationId(value);
+  const matchById = employees.find(
+    (employee) =>
+      id !== undefined &&
+      id !== null &&
+      String(employeeId(employee)) === String(id),
+  );
+  if (matchById) return String(employeeId(matchById));
+
+  const name =
+    typeof value === "string" || typeof value === "number"
+      ? String(value).trim().toLowerCase()
+      : employeeName(
+          value?.employee ||
+            value?.user ||
+            value?.sales_manager ||
+            value?.sales_assignee ||
+            value?.owner ||
+            value ||
+            {},
+        )
+          .replace(/^Unnamed employee$/, "")
+          .trim()
+          .toLowerCase();
+  const matchByName = employees.find(
+    (employee) => employeeName(employee).trim().toLowerCase() === name,
+  );
+
+  return matchByName
+    ? String(employeeId(matchByName))
+    : id === undefined || id === null
+      ? ""
+      : String(id);
+};
+
+const employeeOptionIds = (value, employees) =>
+  (Array.isArray(value) ? value : value === undefined || value === null ? [] : [value])
+    .map((item) => employeeOptionId(item, employees))
+    .filter(Boolean);
+
+const getProjectFormValues = (project, employees) => {
+  const owner = readFirstValue(project, [
+    "po",
+    "project_owner_id",
+    "owner_id",
+    "project_owner",
+    "owner",
+  ]);
+  const currency = project.currency;
+  const type = readFirstValue(project, ["type", "type_id"]);
+
+  return {
+    projectName: readFirstValue(project, ["name", "project_name"]) || "",
+    clientCode: project.client_code || "",
+    description: project.description || "",
+    tags: relationIds(project.tags),
+    po: employeeOptionId(owner, employees),
+    teamMembers: employeeOptionIds(
+      readFirstValue(project, [
+        "assign_to",
+        "assign_to_ids",
+        "assignTo",
+        "teamMembers",
+        "team_members",
+        "assignees",
+      ]),
+      employees,
+    ),
+    salesManagers: employeeOptionIds(
+      readFirstValue(project, [
+        "sales_assign_to",
+        "sales_assign_to_ids",
+        "salesAssignTo",
+        "sales_assignees",
+        "salesManagers",
+        "sales_managers",
+      ]),
+      employees,
+    ),
+    currency:
+      currency && typeof currency === "object"
+        ? String(currency.code ?? currency.currency_code ?? currency.id ?? "")
+        : String(currency ?? ""),
+    dealAmount: project.deal_amount ?? "",
+    type:
+      type && typeof type === "object"
+        ? String(type.id ?? type.value ?? "")
+        : String(type ?? ""),
+  };
+};
+
 const Field = ({ label, name, required, children, error }) => (
   <div>
     <label
@@ -57,8 +200,16 @@ const Field = ({ label, name, required, children, error }) => (
 
 export default function AddProject() {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const { projectId } = useParams();
+  const isEditing = Boolean(projectId);
   const { showToast } = useToast();
-  const { creating } = useSelector((state) => state.projects);
+  const {
+    creating,
+    projectDetail,
+    projectDetailLoading,
+    projectDetailError,
+  } = useSelector((state) => state.projects);
   const {
     records: employees,
     loading: employeesLoading,
@@ -71,25 +222,73 @@ export default function AddProject() {
     dispatch(fetchEmployees({ page: 1, per_page: 100 }));
     dispatch(fetchCurrencies());
     dispatch(fetchProjectTags());
-  }, [dispatch]);
+    const projectRequest = projectId
+      ? dispatch(fetchProjectById(projectId))
+      : null;
+
+    return () => projectRequest?.abort();
+  }, [dispatch, projectId]);
+
+  const formInitialValues =
+    isEditing && projectDetail
+      ? getProjectFormValues(projectDetail, employees)
+      : initialValues;
 
   const formik = useFormik({
-    initialValues,
+    enableReinitialize: true,
+    initialValues: formInitialValues,
     validationSchema: projectValidationSchema,
     onSubmit: async (values, { resetForm }) => {
+      const payload = {
+        name: values.projectName.trim(),
+        client_code: values.clientCode.trim(),
+        description: values.description.trim(),
+        tags: values.tags,
+        po: Number(values.po),
+        assign_to: values.teamMembers.map(Number),
+        sales_assign_to: values.salesManagers.map(Number),
+        currency: values.currency,
+        deal_amount: Number(values.dealAmount).toFixed(2),
+        type: values.type,
+      };
+
+      if (isEditing) {
+        try {
+          const { data } = await axiosInstance.put(
+            `/projects/${encodeURIComponent(projectId)}`,
+            payload,
+          );
+          if (data?.success === false) {
+            throw new Error(data.message || "Failed to update project.");
+          }
+
+          showToast({
+            type: "success",
+            title: "Project Updated",
+            message: data?.message || "Project updated successfully.",
+          });
+          navigate("/projects/listing");
+        } catch (requestError) {
+          const responseData = requestError.response?.data;
+          const validationMessage = responseData?.errors
+            ? Object.values(responseData.errors).flat().filter(Boolean).join(" ")
+            : "";
+
+          showToast({
+            type: "error",
+            title: "Failed to Update Project",
+            message:
+              responseData?.message ||
+              validationMessage ||
+              requestError.message ||
+              "Something went wrong while updating the project.",
+          });
+        }
+        return;
+      }
+
       const result = await dispatch(
-        createProject({
-          name: values.projectName.trim(),
-          client_code: values.clientCode.trim(),
-          description: values.description.trim(),
-          tags: values.tags,
-          po: Number(values.po),
-          assign_to: values.teamMembers.map(Number),
-          sales_assign_to: values.salesManagers.map(Number),
-          currency: values.currency,
-          deal_amount: Number(values.dealAmount).toFixed(2),
-          type: values.type,
-        }),
+        createProject(payload),
       );
 
       if (createProject.fulfilled.match(result)) {
@@ -136,17 +335,33 @@ export default function AddProject() {
           <span className="text-neutral-300">/</span>
           <span>Projects</span>
           <span className="text-neutral-300">/</span>
-          <span className="text-brand-teal">Add Project</span>
+          <span className="text-brand-teal">
+            {isEditing ? "Edit Project" : "Add Project"}
+          </span>
         </div>
+
+        {isEditing && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="mb-4"
+            onClick={() => navigate("/projects/listing")}
+          >
+            <ArrowLeft size={16} />
+            Project listing
+          </Button>
+        )}
 
         <h1 className="flex items-center gap-3 text-2xl font-semibold tracking-tight text-brand-navy sm:text-3xl">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-teal-soft text-brand-teal">
             <BriefcaseBusiness size={23} />
           </span>
-          Add Project
+          {isEditing ? "Edit Project" : "Add Project"}
         </h1>
         <p className="mt-2 text-sm text-neutral-500">
-          Create a project and assign its commercial and delivery details.
+          {isEditing
+            ? "Update the project's commercial and delivery details."
+            : "Create a project and assign its commercial and delivery details."}
         </p>
       </header>
 
@@ -157,13 +372,43 @@ export default function AddProject() {
               <FolderPlus size={20} />
             </span>
             <div>
-              <h2 className="text-base font-semibold text-brand-navy">Project Information</h2>
-              <p className="mt-1 text-sm text-neutral-500">Enter the project and client details.</p>
+              <h2 className="text-base font-semibold text-brand-navy">
+                Project Information
+              </h2>
+              <p className="mt-1 text-sm text-neutral-500">
+                {isEditing
+                  ? "Review and update the project and client details."
+                  : "Enter the project and client details."}
+              </p>
             </div>
           </div>
         </div>
 
-        <form onSubmit={formik.handleSubmit} noValidate>
+        {isEditing &&
+        (projectDetailLoading ||
+          employeesLoading ||
+          (!projectDetail && !projectDetailError)) ? (
+          <div
+            className="flex min-h-56 items-center justify-center gap-3 text-sm text-neutral-500"
+            role="status"
+          >
+            <Loader2 size={20} className="animate-spin text-brand-teal" />
+            Loading project...
+          </div>
+        ) : isEditing && projectDetailError ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 p-6">
+            <p className="text-sm text-danger" role="alert">
+              {projectDetailError}
+            </p>
+            <Button
+              variant="outline"
+              onClick={() => dispatch(fetchProjectById(projectId))}
+            >
+              Retry
+            </Button>
+          </div>
+        ) : (
+          <form onSubmit={formik.handleSubmit} noValidate>
           <div className="grid grid-cols-1 gap-x-6 gap-y-5 p-5 sm:p-6 lg:grid-cols-2 lg:p-7">
             <Field label="Project Name" name="projectName" required error={fieldError("projectName")}>
               <input
@@ -300,17 +545,38 @@ export default function AddProject() {
             </Field>
           </div>
 
-          <div className="flex justify-end border-t border-border-default px-5 py-4 sm:px-7">
+          <div className="flex justify-end gap-3 border-t border-border-default px-5 py-4 sm:px-7">
+            {isEditing && (
+              <Button
+                variant="outline"
+                onClick={() => navigate("/projects/listing")}
+              >
+                Cancel
+              </Button>
+            )}
             <button
               type="submit"
-              disabled={creating || formik.isSubmitting}
+              disabled={
+                creating || formik.isSubmitting || projectDetailLoading
+              }
               className="inline-flex items-center gap-2 rounded-xl bg-brand-teal px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-brand-teal-dark focus:outline-none focus:ring-4 focus:ring-brand-teal/20 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {creating ? <Loader2 size={17} className="animate-spin" /> : <Send size={17} />}
-              {creating ? "Adding Project..." : "Add Project"}
+              {creating || formik.isSubmitting ? (
+                <Loader2 size={17} className="animate-spin" />
+              ) : (
+                <Send size={17} />
+              )}
+              {isEditing
+                ? formik.isSubmitting
+                  ? "Updating Project..."
+                  : "Update Project"
+                : creating
+                  ? "Adding Project..."
+                  : "Add Project"}
             </button>
           </div>
-        </form>
+          </form>
+        )}
       </section>
     </div>
   );

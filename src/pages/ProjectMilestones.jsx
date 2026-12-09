@@ -1,11 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Archive, Flag, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  Flag,
+  Pencil,
+  Plus,
+} from "lucide-react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import axiosInstance from "../api/axiosInstance";
 import Button from "../components/common/Button";
 import DataTable from "../components/common/DataTable";
+import DeleteConfirmationDialog from "../components/common/DeleteConfirmationDialog";
+import { useToast } from "../components/ToastProvider";
 import { fetchProjectById } from "../redux/actions/projectActions";
 
 const PER_PAGE = 25;
@@ -53,6 +61,7 @@ const getMilestoneRows = (payload) => {
 
     return {
       ...milestone,
+      apiId: milestone.id ?? milestone.milestone_id,
       id:
         milestone.id ??
         milestone.milestone_id ??
@@ -126,9 +135,12 @@ export default function ProjectMilestones() {
   const { projectId } = useParams();
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const { projectDetail } = useSelector((state) => state.projects);
   const [milestones, setMilestones] = useState([]);
+  const [pendingMilestoneAction, setPendingMilestoneAction] = useState(null);
+  const [milestoneActionLoadingId, setMilestoneActionLoadingId] = useState(null);
   const [summary, setSummary] = useState({});
   const [pagination, setPagination] = useState({
     currentPage: 1,
@@ -139,6 +151,7 @@ export default function ProjectMilestones() {
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const archive = searchParams.get("archive") || "0";
+  const isUnarchiving = archive === "1";
   const page = readPositiveInteger(searchParams.get("page"), 1);
 
   useEffect(() => {
@@ -196,6 +209,49 @@ export default function ProjectMilestones() {
 
     return () => controller.abort();
   }, [archive, page, projectId, reloadKey]);
+
+  const handleArchiveMilestone = async () => {
+    const milestone = pendingMilestoneAction;
+    if (
+      milestone?.apiId === undefined ||
+      milestone?.apiId === null ||
+      milestoneActionLoadingId !== null
+    ) {
+      return;
+    }
+
+    const action = isUnarchiving ? "unarchive" : "archive";
+    setMilestoneActionLoadingId(milestone.apiId);
+    try {
+      const { data } = await axiosInstance.post(
+        `/milestones/${encodeURIComponent(milestone.apiId)}/${action}`,
+      );
+      if (data?.success === false) {
+        throw new Error(data.message || `Failed to ${action} milestone.`);
+      }
+
+      showToast({
+        type: "success",
+        title: `Milestone ${isUnarchiving ? "Unarchived" : "Archived"}`,
+        message:
+          data?.message ||
+          `Milestone ${isUnarchiving ? "unarchived" : "archived"} successfully.`,
+      });
+      setPendingMilestoneAction(null);
+      setReloadKey((current) => current + 1);
+    } catch (requestError) {
+      showToast({
+        type: "error",
+        title: `Unable to ${action} milestone`,
+        message:
+          requestError.response?.data?.message ||
+          requestError.message ||
+          `Failed to ${action} milestone.`,
+      });
+    } finally {
+      setMilestoneActionLoadingId(null);
+    }
+  };
 
   const projectName =
     projectDetail?.name || projectDetail?.project_name || "Project";
@@ -289,28 +345,55 @@ export default function ProjectMilestones() {
             <Button
               variant="ghost"
               size="icon"
-              disabled
-              title="Milestone editing is not available yet"
+              title="Edit milestone"
               aria-label={`Edit ${milestone.milestoneNumber}`}
               className="text-success hover:bg-success-soft"
+              disabled={milestone.apiId === undefined || milestone.apiId === null}
+              onClick={() =>
+                navigate(
+                  `/projects/${encodeURIComponent(projectId)}/milestones/${encodeURIComponent(milestone.apiId)}/edit`,
+                  { state: { projectName } },
+                )
+              }
             >
               <Pencil size={17} />
             </Button>
             <Button
               variant="ghost"
               size="icon"
-              disabled
-              title="Milestone deletion is not available yet"
-              aria-label={`Delete ${milestone.milestoneNumber}`}
-              className="text-danger hover:bg-danger-soft"
+              disabled={
+                milestone.apiId === undefined ||
+                milestone.apiId === null ||
+                milestoneActionLoadingId === milestone.apiId
+              }
+              title={`${isUnarchiving ? "Unarchive" : "Archive"} milestone`}
+              aria-label={`${isUnarchiving ? "Unarchive" : "Archive"} ${milestone.milestoneNumber}`}
+              className={
+                isUnarchiving
+                  ? "text-brand-teal-dark hover:bg-brand-teal-soft"
+                  : "text-danger hover:bg-danger-soft"
+              }
+              onClick={() => setPendingMilestoneAction(milestone)}
             >
-              <Trash2 size={17} />
+              {isUnarchiving ? (
+                <ArchiveRestore size={17} />
+              ) : (
+                <Archive size={17} />
+              )}
             </Button>
           </div>
         ),
       },
     ],
-    [currency, page],
+    [
+      currency,
+      isUnarchiving,
+      milestoneActionLoadingId,
+      navigate,
+      page,
+      projectId,
+      projectName,
+    ],
   );
 
   const updateArchiveFilter = (value) => {
@@ -425,6 +508,27 @@ export default function ProjectMilestones() {
           subtitle="Milestone amounts and payment details"
         />
       </section>
+      <DeleteConfirmationDialog
+        open={Boolean(pendingMilestoneAction)}
+        onClose={() => setPendingMilestoneAction(null)}
+        onConfirm={handleArchiveMilestone}
+        icon={isUnarchiving ? ArchiveRestore : Archive}
+        iconClassName={
+          isUnarchiving
+            ? "bg-brand-teal-soft text-brand-teal-dark"
+            : "bg-warning-soft text-warning-dark"
+        }
+        title={isUnarchiving ? "Unarchive Milestone?" : "Archive Milestone?"}
+        itemName={pendingMilestoneAction?.milestoneNumber || ""}
+        description={
+          isUnarchiving
+            ? `Are you sure you want to unarchive milestone "${pendingMilestoneAction?.milestoneNumber || ""}"? It will return to the active milestone list.`
+            : `Are you sure you want to archive milestone "${pendingMilestoneAction?.milestoneNumber || ""}"? It will be removed from the active milestone list.`
+        }
+        confirmLabel={isUnarchiving ? "Unarchive" : "Archive"}
+        loadingLabel={isUnarchiving ? "Unarchiving..." : "Archiving..."}
+        loading={milestoneActionLoadingId !== null}
+      />
     </main>
   );
 }

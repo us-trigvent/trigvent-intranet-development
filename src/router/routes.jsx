@@ -173,7 +173,15 @@ export const router = createBrowserRouter([
         element: <AddProjectMilestone />,
       },
       {
+        path: "projects/:projectId/milestones/:milestoneId/edit",
+        element: <AddProjectMilestone />,
+      },
+      {
         path: "projects/add",
+        element: <AddProject />,
+      },
+      {
+        path: "projects/edit/:projectId",
         element: <AddProject />,
       },
       {

@@ -59,7 +59,11 @@ const lookupRows = (payload, collection) => {
         item.name !== null &&
         String(item.name).trim()
     )
-    .map((item) => ({ id: String(item.id), name: String(item.name) }));
+    .map((item) => ({
+      ...item,
+      id: String(item.id),
+      name: String(item.name),
+    }));
 };
 
 const fetchLookup = async (path, collection, params, rejectWithValue) => {

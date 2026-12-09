@@ -335,6 +335,10 @@ export default function Projects() {
               title="Edit project"
               aria-label={`Edit ${project.name || "project"}`}
               className="text-green-700 hover:bg-green-50 focus-visible:ring-green-600"
+              onClick={() =>
+                navigate(`/projects/edit/${encodeURIComponent(project.id)}`)
+              }
+              disabled={project.id === undefined || project.id === null}
             >
               <Pencil size={18} />
             </Button>
