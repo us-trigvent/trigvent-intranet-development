@@ -1,5 +1,5 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import {
   CalendarPlus,
   UserRound,
@@ -9,94 +9,166 @@ import {
   Send,
   Info,
 } from "lucide-react";
+import MultiSelectDropdown from "../components/common/MultiSelectDropdown";
+import { useToast } from "../components/ToastProvider";
+import { fetchEmployees } from "../redux/actions/employeeActions";
+import {
+  fetchLeaveCategories,
+  fetchLeaveManagers,
+  fetchLeaveTypes,
+} from "../redux/actions/lookupActions";
+import { submitLeaveRequest } from "../redux/actions/leaveActions";
+import { clearLeaveStatus } from "../redux/slices/leaveSlice";
+
+const today = () => {
+  const date = new Date();
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+};
 
 const initialForm = {
   employee: "",
   managers: [],
-  leaveCategory: "Casual Leave",
-  leaveType: "Full",
-  fromDate: new Date().toISOString().slice(0, 10),
-  toDate: new Date().toISOString().slice(0, 10),
+  leaveCategory: "",
+  leaveType: "",
+  fromDate: today(),
+  toDate: today(),
   reason: "",
   internalComments: "",
 };
 
-const employees = [
-  { id: "EMP001", name: "Rahul Gupta" },
-  { id: "EMP002", name: "Priya Sharma" },
-  { id: "EMP003", name: "Amit Kumar" },
-];
-
-const managers = [
-  { id: "MGR001", name: "HR Manager" },
-  { id: "MGR002", name: "Engineering Manager" },
-  { id: "MGR003", name: "Project Manager" },
-];
-
-const leaveCategories = [
-  "Casual Leave",
-  "Sick Leave",
-  "Earned Leave",
-  "Comp Off",
-  "Unpaid Leave",
-];
-
-const leaveTypes = ["Full", "First Half", "Second Half"];
-
 const inputClass =
   "w-full rounded-xl border border-border-default bg-white px-3.5 py-2.5 text-sm text-brand-navy outline-none transition placeholder:text-neutral-400 focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/10 disabled:cursor-not-allowed disabled:bg-surface-muted";
+
+const apiId = (value) =>
+  /^\d+$/.test(String(value)) ? Number(value) : String(value);
 
 function FormField({ label, required, error, children }) {
   return (
     <div className="min-w-0">
       <label className="mb-2 block text-sm font-medium text-text-secondary">
         {label}
-        {required && (
-          <span className="ml-1 text-danger">*</span>
-        )}
+        {required && <span className="ml-1 text-danger">*</span>}
       </label>
 
       {children}
 
-      {error && (
-        <p className="mt-1.5 text-xs text-danger">
-          {error}
-        </p>
-      )}
+      {error && <p className="mt-1.5 text-xs text-danger">{error}</p>}
     </div>
   );
 }
 
-function SelectField({ value, onChange, options, placeholder }) {
+function SelectField({
+  value,
+  onChange,
+  options,
+  placeholder,
+  loading,
+  disabled,
+}) {
   return (
     <select
       value={value}
       onChange={onChange}
+      disabled={loading || disabled}
       className={inputClass}
     >
-      {placeholder && <option value="">{placeholder}</option>}
-
-      {options.map((option) => {
-        const optionValue =
-          typeof option === "string" ? option : option.id;
-
-        const optionLabel =
-          typeof option === "string" ? option : option.name;
-
-        return (
-          <option key={optionValue} value={optionValue}>
-            {optionLabel}
-          </option>
-        );
-      })}
+      <option value="">{loading ? "Loading..." : placeholder}</option>
+      {options.map((option) => (
+        <option key={option.id} value={option.id}>
+          {option.name}
+        </option>
+      ))}
     </select>
   );
 }
 
 export default function AddLeave() {
+  const dispatch = useDispatch();
+  const { showToast } = useToast();
   const [form, setForm] = useState(initialForm);
   const [errors, setErrors] = useState({});
-  const [feedback, setFeedback] = useState("");
+  const {
+    records: employeeRecords = [],
+    loading: employeesLoading,
+    error: employeesError,
+  } = useSelector((state) => state.employees);
+  const {
+    leaveManagers,
+    leaveCategories,
+    leaveTypes,
+  } = useSelector((state) => state.lookups);
+  const { submitting } = useSelector((state) => state.leaves);
+
+  useEffect(() => {
+    dispatch(clearLeaveStatus());
+    dispatch(fetchEmployees({ page: 1, per_page: 100 }));
+    dispatch(fetchLeaveManagers());
+    dispatch(fetchLeaveCategories());
+    dispatch(fetchLeaveTypes());
+  }, [dispatch]);
+
+  useEffect(() => {
+    const failures = [
+      employeesError && `Employees: ${employeesError}`,
+      leaveManagers.error && `Managers: ${leaveManagers.error}`,
+      leaveCategories.error && `Leave categories: ${leaveCategories.error}`,
+      leaveTypes.error && `Leave types: ${leaveTypes.error}`,
+    ].filter(Boolean);
+
+    if (failures.length > 0) {
+      showToast({
+        type: "error",
+        title: "Unable to load leave form data",
+        message: failures.join(" "),
+      });
+    }
+  }, [
+    employeesError,
+    leaveCategories.error,
+    leaveManagers.error,
+    leaveTypes.error,
+    showToast,
+  ]);
+
+  const employees = employeeRecords
+    .map((employee) => {
+      const id = employee.id ?? employee.employee_id;
+      const name =
+        employee.name ||
+        employee.full_name ||
+        employee.employee_name ||
+        [employee.first_name, employee.last_name].filter(Boolean).join(" ") ||
+        "Unnamed employee";
+      const code = employee.employee_code || employee.code;
+
+      return id === undefined || id === null
+        ? null
+        : {
+            id: String(id),
+            name: code ? `${name} — ${code}` : name,
+          };
+    })
+    .filter(Boolean);
+
+  const managers = leaveManagers.records;
+  const categories = leaveCategories.records;
+  const types = leaveTypes.records;
+  const loading = {
+    employees: employeesLoading,
+    managers: leaveManagers.loading,
+    categories: leaveCategories.loading,
+    types: leaveTypes.loading,
+  };
+  const loadErrors = {
+    employees: employeesError,
+    managers: leaveManagers.error,
+    categories: leaveCategories.error,
+    types: leaveTypes.error,
+  };
 
   const updateField = (name, value) => {
     setForm((current) => ({
@@ -112,37 +184,26 @@ export default function AddLeave() {
         : {}),
     }));
 
-    setFeedback("");
   };
 
   const validateForm = () => {
     const nextErrors = {};
 
-    if (!form.employee) {
-      nextErrors.employee = "Please select an employee.";
-    }
-
+    if (!form.employee) nextErrors.employee = "Please select an employee.";
     if (form.managers.length === 0) {
       nextErrors.managers = "Please select at least one manager.";
     }
-
-    if (!form.fromDate) {
-      nextErrors.fromDate = "Please select a start date.";
+    if (!form.leaveCategory) {
+      nextErrors.leaveCategory = "Please select a leave category.";
     }
-
-    if (!form.toDate) {
-      nextErrors.toDate = "Please select an end date.";
+    if (!form.leaveType) {
+      nextErrors.leaveType = "Please select a leave type.";
     }
-
-    if (
-      form.fromDate &&
-      form.toDate &&
-      form.toDate < form.fromDate
-    ) {
-      nextErrors.toDate =
-        "End date cannot be earlier than start date.";
+    if (!form.fromDate) nextErrors.fromDate = "Please select a start date.";
+    if (!form.toDate) nextErrors.toDate = "Please select an end date.";
+    if (form.fromDate && form.toDate && form.toDate < form.fromDate) {
+      nextErrors.toDate = "End date cannot be earlier than start date.";
     }
-
     if (!form.reason.trim()) {
       nextErrors.reason = "Please provide a reason for leave.";
     }
@@ -151,24 +212,60 @@ export default function AddLeave() {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     if (!validateForm()) {
-      setFeedback("");
       return;
     }
 
-    // Connect your Add Leave API here.
-    // The current component only validates the form.
-    setFeedback(
-      "Form validated successfully. Connect the backend API to submit the leave request."
+    const selectedManagers = managers.filter((manager) =>
+      form.managers.includes(String(manager.id))
     );
+    const payload = {
+      employee_id: apiId(form.employee),
+      leave_type: form.leaveType,
+      singledate: form.fromDate,
+      from_date: form.fromDate,
+      to_date: form.toDate,
+      reason: form.reason.trim(),
+      leave_category:
+        categories.find(
+          (category) => String(category.id) === form.leaveCategory
+        )?.name || form.leaveCategory,
+      managers: selectedManagers.map((manager) => apiId(manager.id)),
+      manager_ids: selectedManagers.map((manager) =>
+        apiId(manager.managerId)
+      ),
+    };
+
+    dispatch(clearLeaveStatus());
+
+    try {
+      const response = await dispatch(submitLeaveRequest(payload)).unwrap();
+
+      showToast({
+        type: "success",
+        title: "Leave request submitted",
+        message:
+          response?.message || "Leave request submitted successfully.",
+      });
+      setForm({ ...initialForm, fromDate: today(), toDate: today() });
+      setErrors({});
+    } catch (error) {
+      showToast({
+        type: "error",
+        title: "Unable to submit leave request",
+        message:
+          typeof error === "string"
+            ? error
+            : "Unable to submit the leave request.",
+      });
+    }
   };
 
   return (
     <div className="min-h-screen bg-page px-4 pb-8 pt-20 sm:px-6 sm:pt-20 lg:px-8 lg:pt-8">
-      {/* Page Header */}
       <header className="mb-6">
         <div className="mb-2 flex items-center gap-2 text-xs font-medium text-neutral-500">
           <span>Trigvent</span>
@@ -190,7 +287,6 @@ export default function AddLeave() {
         </p>
       </header>
 
-      {/* Leave Form */}
       <section className="overflow-hidden rounded-2xl border border-border-default/80 bg-white shadow-sm">
         <div className="border-b border-border-default bg-surface-subtle/70 px-5 py-4 sm:px-7">
           <div className="flex items-center gap-3">
@@ -211,7 +307,6 @@ export default function AddLeave() {
 
         <form onSubmit={handleSubmit} noValidate>
           <div className="grid grid-cols-1 gap-x-6 gap-y-5 p-5 sm:p-6 lg:grid-cols-2 lg:p-7">
-            {/* Employee */}
             <FormField
               label="Employee"
               required
@@ -222,15 +317,17 @@ export default function AddLeave() {
                   size={17}
                   className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"
                 />
-
                 <select
                   value={form.employee}
                   onChange={(event) =>
                     updateField("employee", event.target.value)
                   }
+                  disabled={loading.employees || Boolean(loadErrors.employees)}
                   className={`${inputClass} pl-10`}
                 >
-                  <option value="">Select employee</option>
+                  <option value="">
+                    {loading.employees ? "Loading employees..." : "Select employee"}
+                  </option>
                   {employees.map((employee) => (
                     <option key={employee.id} value={employee.id}>
                       {employee.name}
@@ -240,7 +337,6 @@ export default function AddLeave() {
               </div>
             </FormField>
 
-            {/* Managers */}
             <FormField
               label="Managers"
               required
@@ -249,71 +345,69 @@ export default function AddLeave() {
               <div className="relative">
                 <Users
                   size={17}
-                  className="pointer-events-none absolute left-3 top-3 text-neutral-400"
+                  className="pointer-events-none absolute left-3 top-3 z-10 text-neutral-400"
                 />
-
-                <select
-                  multiple
-                  value={form.managers}
-                  onChange={(event) =>
-                    updateField(
-                      "managers",
-                      Array.from(
-                        event.target.selectedOptions,
-                        (option) => option.value
-                      )
-                    )
-                  }
-                  aria-label="Select managers"
-                  className={`${inputClass} min-h-11 pl-10`}
-                >
-                  {managers.map((manager) => (
-                    <option key={manager.id} value={manager.id}>
-                      {manager.name}
-                    </option>
-                  ))}
-                </select>
+                <div className="pl-8">
+                  <MultiSelectDropdown
+                    id="leave-managers"
+                    labelId="leave-managers-label"
+                    options={managers}
+                    values={form.managers}
+                    onChange={(value) => updateField("managers", value)}
+                    placeholder={
+                      loading.managers ? "Loading managers..." : "Select managers"
+                    }
+                    loading={loading.managers}
+                    disabled={Boolean(loadErrors.managers)}
+                  />
+                </div>
+                <span id="leave-managers-label" className="sr-only">
+                  Select managers
+                </span>
               </div>
-
               <p className="mt-1.5 text-xs text-neutral-400">
-                Hold Ctrl (Windows) or Command (Mac) to select multiple managers.
+                Select one or more managers to review this request.
               </p>
             </FormField>
 
-            {/* Leave Category */}
-            <FormField label="Leave Category">
+            <FormField
+              label="Leave Category"
+              required
+              error={errors.leaveCategory}
+            >
               <SelectField
                 value={form.leaveCategory}
                 onChange={(event) =>
                   updateField("leaveCategory", event.target.value)
                 }
-                options={leaveCategories}
+                options={categories}
+                placeholder="Select leave category"
+                loading={loading.categories}
+                disabled={Boolean(loadErrors.categories)}
               />
             </FormField>
 
-            {/* Leave Type */}
-            <FormField label="Leave Type">
+            <FormField
+              label="Leave Type"
+              required
+              error={errors.leaveType}
+            >
               <SelectField
                 value={form.leaveType}
-                onChange={(event) =>
-                  updateField("leaveType", event.target.value)
-                }
-                options={leaveTypes}
+                onChange={(event) => updateField("leaveType", event.target.value)}
+                options={types}
+                placeholder="Select leave type"
+                loading={loading.types}
+                disabled={Boolean(loadErrors.types)}
               />
             </FormField>
 
-            {/* From Date */}
-            <FormField
-              label="From Date"
-              required
-              error={errors.fromDate}
-            >
+            <FormField label="From Date" required error={errors.fromDate}>
               <div className="relative">
                 <CalendarDays
                   size={17}
                   className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"
                 />
-
                 <input
                   type="date"
                   value={form.fromDate}
@@ -326,60 +420,41 @@ export default function AddLeave() {
               </div>
             </FormField>
 
-            {/* To Date */}
-            <FormField
-              label="To Date"
-              required
-              error={errors.toDate}
-            >
+            <FormField label="To Date" required error={errors.toDate}>
               <div className="relative">
                 <CalendarDays
                   size={17}
                   className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"
                 />
-
                 <input
                   type="date"
                   value={form.toDate}
                   min={form.fromDate || undefined}
-                  onChange={(event) =>
-                    updateField("toDate", event.target.value)
-                  }
+                  onChange={(event) => updateField("toDate", event.target.value)}
                   className={`${inputClass} pl-10`}
                 />
               </div>
             </FormField>
 
-            {/* Reason */}
             <div className="lg:col-span-2">
-              <FormField
-                label="Reason"
-                required
-                error={errors.reason}
-              >
+              <FormField label="Reason" required error={errors.reason}>
                 <textarea
                   rows={4}
                   value={form.reason}
-                  onChange={(event) =>
-                    updateField("reason", event.target.value)
-                  }
+                  onChange={(event) => updateField("reason", event.target.value)}
                   placeholder="Explain why you are applying for leave..."
                   className={`${inputClass} resize-y`}
                 />
               </FormField>
             </div>
 
-            {/* Internal Comments */}
             <div className="lg:col-span-2">
               <FormField label="Internal Comments (HR/Admin only)">
                 <textarea
                   rows={3}
                   value={form.internalComments}
                   onChange={(event) =>
-                    updateField(
-                      "internalComments",
-                      event.target.value
-                    )
+                    updateField("internalComments", event.target.value)
                   }
                   placeholder="Optional notes for HR/Admin..."
                   className={`${inputClass} resize-y`}
@@ -392,24 +467,13 @@ export default function AddLeave() {
                   className="mt-0.5 shrink-0 text-brand-teal"
                 />
                 <p className="text-xs leading-5 text-neutral-500">
-                  Internal comments should be used for administrative
-                  notes and must not be exposed to employees.
+                  Internal comments should be used for administrative notes and
+                  must not be exposed to employees.
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Feedback */}
-          {feedback && (
-            <div
-              role="status"
-              className="mx-5 mb-5 rounded-xl border border-brand-teal-soft bg-brand-teal-soft p-4 text-sm leading-6 text-brand-teal-dark sm:mx-7"
-            >
-              {feedback}
-            </div>
-          )}
-
-          {/* Actions */}
           <div className="flex flex-col-reverse justify-between gap-3 border-t border-border-light px-5 py-4 sm:flex-row sm:items-center sm:px-7">
             <p className="text-xs text-neutral-400">
               Fields marked with * are required.
@@ -417,10 +481,11 @@ export default function AddLeave() {
 
             <button
               type="submit"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-teal px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-teal-dark focus:outline-none focus:ring-4 focus:ring-brand-teal/20"
+              disabled={submitting}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-teal px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-teal-dark focus:outline-none focus:ring-4 focus:ring-brand-teal/20 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Send size={16} />
-              Add Leave
+              {submitting ? "Submitting..." : "Add Leave"}
             </button>
           </div>
         </form>

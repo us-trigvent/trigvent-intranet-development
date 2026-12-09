@@ -8,6 +8,7 @@ import lookupReducer from "./slices/lookupSlice";
 import blacklistReducer from "./slices/blacklistSlice";
 import relievementReducer from "./slices/relievementSlice";
 import projectReducer from "./slices/projectSlice";
+import leaveReducer from "./slices/leaveSlice";
 export const store = configureStore({
     reducer: {
         auth: authReducer,
@@ -19,5 +20,6 @@ export const store = configureStore({
         relievements: relievementReducer,
         devices: deviceReducer,
         projects: projectReducer,
+        leaves: leaveReducer,
     }
 })

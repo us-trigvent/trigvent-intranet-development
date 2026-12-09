@@ -9,6 +9,9 @@ const lookupRows = (payload, collection) => {
     cities: "city",
     currencies: "currency",
     project_tags: "project_tag",
+    leave_managers: "leave_manager",
+    leave_categories: "leave_category",
+    leave_types: "leave_type",
   }[collection];
   const rows = [
     payload?.data?.data,
@@ -23,8 +26,8 @@ const lookupRows = (payload, collection) => {
 
   return rows
     .map((item) => {
-      if (typeof item === "string") {
-        return { id: item, name: item };
+      if (typeof item === "string" || typeof item === "number") {
+        return { id: String(item), name: String(item) };
       }
 
       const id =
@@ -32,6 +35,10 @@ const lookupRows = (payload, collection) => {
         item?.value ??
         item?.currency_code ??
         item?.project_tag_id ??
+        item?.leave_manager_id ??
+        item?.leave_category_id ??
+        item?.leave_type_id ??
+        item?.[singular] ??
         item?.code;
       const currencyCode =
         collection === "currencies"
@@ -41,13 +48,23 @@ const lookupRows = (payload, collection) => {
       return {
         id,
         ...(currencyCode ? { code: String(currencyCode) } : {}),
+        ...(collection === "leave_managers"
+          ? {
+              managerId:
+                item?.manager_id ?? item?.employee_id ?? item?.user_id ?? id,
+            }
+          : {}),
         name:
           item?.name ??
           item?.title ??
           item?.label ??
           item?.[`${singular}_name`] ??
           item?.[singular] ??
+          item?.category ??
+          item?.type ??
           item?.currency_code ??
+          item?.manager_name ??
+          item?.employee_name ??
           item?.code,
       };
     })
@@ -139,4 +156,37 @@ export const fetchProjectTags = createAsyncThunk(
         undefined,
         rejectWithValue
       )
+);
+
+export const fetchLeaveManagers = createAsyncThunk(
+  "lookups/fetchLeaveManagers",
+  async (_, { rejectWithValue }) =>
+    fetchLookup(
+      "/lookups/leave-managers",
+      "leave_managers",
+      undefined,
+      rejectWithValue
+    )
+);
+
+export const fetchLeaveCategories = createAsyncThunk(
+  "lookups/fetchLeaveCategories",
+  async (_, { rejectWithValue }) =>
+    fetchLookup(
+      "/lookups/leave-categories",
+      "leave_categories",
+      undefined,
+      rejectWithValue
+    )
+);
+
+export const fetchLeaveTypes = createAsyncThunk(
+  "lookups/fetchLeaveTypes",
+  async (_, { rejectWithValue }) =>
+    fetchLookup(
+      "/lookups/leave-types",
+      "leave_types",
+      undefined,
+      rejectWithValue
+    )
 );

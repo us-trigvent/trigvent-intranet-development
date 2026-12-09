@@ -4,6 +4,9 @@ import {
   fetchCurrencies,
   fetchDepartments,
   fetchDesignations,
+  fetchLeaveCategories,
+  fetchLeaveManagers,
+  fetchLeaveTypes,
   fetchProjectTags,
   fetchStates,
 } from "../actions/lookupActions";
@@ -24,6 +27,9 @@ const lookupSlice = createSlice({
     cities: { ...initialLookup },
     currencies: { ...initialLookup },
     projectTags: { ...initialLookup },
+    leaveManagers: { ...initialLookup },
+    leaveCategories: { ...initialLookup },
+    leaveTypes: { ...initialLookup },
   },
   reducers: {
     clearDesignations: (state) => {
@@ -65,6 +71,9 @@ const lookupSlice = createSlice({
     addLookupCases(fetchCities, "cities");
     addLookupCases(fetchCurrencies, "currencies");
     addLookupCases(fetchProjectTags, "projectTags");
+    addLookupCases(fetchLeaveManagers, "leaveManagers");
+    addLookupCases(fetchLeaveCategories, "leaveCategories");
+    addLookupCases(fetchLeaveTypes, "leaveTypes");
   },
 });
 
