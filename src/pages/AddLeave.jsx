@@ -222,9 +222,13 @@ export default function AddLeave() {
     const selectedManagers = managers.filter((manager) =>
       form.managers.includes(String(manager.id))
     );
+    const selectedLeaveType = types.find(
+      (type) => String(type.id) === form.leaveType
+    );
     const payload = {
       employee_id: apiId(form.employee),
-      leave_type: form.leaveType,
+      employee: 1,
+      leave_type: selectedLeaveType?.name.toLowerCase() || form.leaveType,
       singledate: form.fromDate,
       from_date: form.fromDate,
       to_date: form.toDate,
@@ -237,6 +241,8 @@ export default function AddLeave() {
       manager_ids: selectedManagers.map((manager) =>
         apiId(manager.managerId)
       ),
+      comments: form.internalComments.trim(),
+      status: "approved",
     };
 
     dispatch(clearLeaveStatus());

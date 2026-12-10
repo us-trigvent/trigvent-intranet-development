@@ -1,17 +1,16 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { CalendarPlus, Send, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-
-const employees = [
-  { id: "EMP001", name: "Rahul Gupta" },
-  { id: "EMP002", name: "Priya Sharma" },
-  { id: "EMP003", name: "Amit Kumar" },
-];
+import { useToast } from "../components/ToastProvider";
+import { fetchEmployees } from "../redux/actions/employeeActions";
+import { addCompOffCredit } from "../redux/actions/compOffActions";
+import { clearCompOffStatus } from "../redux/slices/compOffSlice";
 
 const workTypes = [
-  { value: "full", label: "Full Day", days: 1 },
-  { value: "half", label: "Half Day", days: 0.5 },
+  { value: "full_day", label: "Full Day", days: 1 },
+  { value: "half_day", label: "Half Day", days: 0.5 },
 ];
 
 const today = () => {
@@ -48,28 +47,66 @@ function FormField({ label, required, error, children }) {
   );
 }
 
-export default function AddCompOffCredit({
-  employeeOptions = employees,
-  onSubmit,
-  onCancel,
-}) {
+const apiId = (value) =>
+  /^\d+$/.test(String(value)) ? Number(value) : String(value);
+
+export default function AddCompOffCredit({ onCancel }) {
+  const dispatch = useDispatch();
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const [form, setForm] = useState(initialForm);
   const [errors, setErrors] = useState({});
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState("");
+  const {
+    records: employeeRecords = [],
+    loading: employeesLoading,
+    error: employeesError,
+  } = useSelector((state) => state.employees);
+  const { submitting } = useSelector((state) => state.compOff);
 
   const selectedWorkType = workTypes.find(
     (type) => type.value === form.workType
   );
 
   const creditDays = selectedWorkType?.days ?? 0;
+  const employees = employeeRecords
+    .map((employee) => {
+      const id = employee.id ?? employee.employee_id;
+      const name =
+        employee.name ||
+        employee.full_name ||
+        employee.employee_name ||
+        [employee.first_name, employee.last_name].filter(Boolean).join(" ") ||
+        "Unnamed employee";
+      const code = employee.employee_code || employee.code;
+
+      return id === undefined || id === null
+        ? null
+        : {
+            id: String(id),
+            name: code ? `${name} — ${code}` : name,
+          };
+    })
+    .filter(Boolean);
+
+  useEffect(() => {
+    dispatch(clearCompOffStatus());
+    dispatch(fetchEmployees({ page: 1, per_page: 100 }));
+  }, [dispatch]);
+
+  useEffect(() => {
+    if (employeesError) {
+      showToast({
+        type: "error",
+        title: "Unable to load employees",
+        message: employeesError,
+      });
+    }
+  }, [employeesError, showToast]);
 
   const updateField = (field, value) => {
     setForm((previous) => ({ ...previous, [field]: value }));
     setErrors((previous) => ({ ...previous, [field]: "" }));
-    setMessage("");
   };
 
   const handleSubmit = async (event) => {
@@ -97,41 +134,51 @@ export default function AddCompOffCredit({
 
     if (Object.keys(nextErrors).length > 0) return;
 
-    if (!onSubmit) {
-      setMessage("Form validated. Connect your API to save this record.");
-      return;
-    }
-
     try {
-      setLoading(true);
+      const selectedEmployee = employeeRecords.find(
+        (employee) =>
+          String(employee.id ?? employee.employee_id) === form.employee
+      );
 
-      await onSubmit({
-        employeeId: form.employee,
-        workDate: form.workDate,
-        workType: form.workType,
-        creditDays,
-        reason: form.reason.trim(),
+      if (!selectedEmployee) {
+        setErrors((previous) => ({
+          ...previous,
+          employee: "Please select a valid employee.",
+        }));
+        return;
+      }
+
+      const response = await dispatch(
+        addCompOffCredit({
+          employee_id: apiId(
+            selectedEmployee.employee_id ?? selectedEmployee.id
+          ),
+          work_date: form.workDate,
+          work_type: form.workType,
+          work_reason: form.reason.trim(),
+        })
+      ).unwrap();
+
+      showToast({
+        type: "success",
+        title: "Comp off credit added",
+        message:
+          response?.message || "Comp off credit added successfully.",
       });
-
-      setMessage("Comp off credit added successfully.");
       setForm({ ...initialForm, workDate: today() });
       setErrors({});
     } catch (error) {
-      setMessage(
-        error?.message || "Unable to add comp off credit."
-      );
-    } finally {
-      setLoading(false);
+      showToast({
+        type: "error",
+        title: "Unable to add comp off credit",
+        message:
+          typeof error === "string"
+            ? error
+            : "Unable to add comp off credit.",
+      });
     }
   };
 
-  const handleCancel = () => {
-    if (onCancel) {
-      onCancel();
-    } else {
-      navigate(-1);
-    }
-  };
 
   return (
     <div className="min-h-screen bg-page px-4 pb-8 pt-20 sm:px-6 lg:px-8 lg:pt-8">
@@ -170,10 +217,13 @@ export default function AddCompOffCredit({
               <select
                 value={form.employee}
                 onChange={(e) => updateField("employee", e.target.value)}
+                disabled={employeesLoading || Boolean(employeesError)}
                 className={inputClass}
               >
-                <option value="">Select Employee</option>
-                {employeeOptions.map((employee) => (
+                <option value="">
+                  {employeesLoading ? "Loading employees..." : "Select Employee"}
+                </option>
+                {employees.map((employee) => (
                   <option key={employee.id} value={employee.id}>
                     {employee.name}
                   </option>
@@ -239,33 +289,15 @@ export default function AddCompOffCredit({
             </div>
           </div>
 
-          {message && (
-            <p
-              role="status"
-              className="mx-5 mt-5 rounded-xl border border-brand-teal-soft bg-brand-teal-soft px-4 py-3 text-sm text-brand-teal-dark sm:mx-7"
-            >
-              {message}
-            </p>
-          )}
-
           <div className="mt-0 flex justify-end gap-3 border-t border-border-light px-5 py-4 sm:px-7">
-            <button
-              type="button"
-              onClick={handleCancel}
-              disabled={loading}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-border-default px-5 py-3 text-sm font-semibold text-neutral-600 transition hover:bg-surface-subtle disabled:opacity-60"
-            >
-              <X size={17} />
-              Cancel
-            </button>
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={submitting}
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-teal px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-teal-dark disabled:opacity-60"
             >
               <Send size={17} />
-              {loading ? "Submitting..." : "Add Comp Off Credit"}
+              {submitting ? "Submitting..." : "Add Comp Off Credit"}
             </button>
           </div>
         </form>

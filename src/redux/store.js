@@ -9,6 +9,7 @@ import blacklistReducer from "./slices/blacklistSlice";
 import relievementReducer from "./slices/relievementSlice";
 import projectReducer from "./slices/projectSlice";
 import leaveReducer from "./slices/leaveSlice";
+import compOffReducer from "./slices/compOffSlice";
 export const store = configureStore({
     reducer: {
         auth: authReducer,
@@ -21,5 +22,6 @@ export const store = configureStore({
         devices: deviceReducer,
         projects: projectReducer,
         leaves: leaveReducer,
+        compOff: compOffReducer,
     }
 })

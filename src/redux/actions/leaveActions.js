@@ -5,7 +5,7 @@ export const submitLeaveRequest = createAsyncThunk(
   "leaves/submit",
   async (leaveData, { rejectWithValue }) => {
     try {
-      const response = await axiosInstance.post("/my-leaves", leaveData);
+      const response = await axiosInstance.post("/leaves", leaveData);
       const payload = response.data;
 
       if (payload?.success === false) {
