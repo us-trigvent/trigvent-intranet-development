@@ -2,6 +2,43 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import axiosInstance from "../../api/axiosInstance";
 
+export const fetchProjectOptions = createAsyncThunk(
+  "projects/fetchOptions",
+  async (params = {}, { rejectWithValue }) => {
+    try {
+      const response = await axiosInstance.get("/projects", { params });
+      const payload = response.data;
+
+      if (payload?.success === false) {
+        return rejectWithValue(
+          payload.message || "Failed to fetch project options."
+        );
+      }
+
+      const projects = [
+        payload?.data?.data,
+        payload?.data?.projects,
+        payload?.data,
+        payload?.projects,
+      ].find(Array.isArray);
+
+      if (!projects) {
+        return rejectWithValue(
+          "The projects API returned an invalid response."
+        );
+      }
+
+      return projects;
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.message ||
+          error.message ||
+          "Failed to fetch project options."
+      );
+    }
+  }
+);
+
 export const fetchProjectById = createAsyncThunk(
   "projects/fetchById",
   async (projectId, { rejectWithValue, signal }) => {

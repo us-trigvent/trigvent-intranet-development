@@ -10,6 +10,8 @@ import relievementReducer from "./slices/relievementSlice";
 import projectReducer from "./slices/projectSlice";
 import leaveReducer from "./slices/leaveSlice";
 import compOffReducer from "./slices/compOffSlice";
+import taskReducer from "./slices/taskSlice";
+import loanReducer from "./slices/loanSlice";
 export const store = configureStore({
     reducer: {
         auth: authReducer,
@@ -23,5 +25,7 @@ export const store = configureStore({
         projects: projectReducer,
         leaves: leaveReducer,
         compOff: compOffReducer,
+        tasks: taskReducer,
+        loans: loanReducer,
     }
 })

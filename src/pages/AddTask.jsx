@@ -1,8 +1,15 @@
-import { useState } from "react";
-import { CheckCircle2, ListTodo, Send } from "lucide-react";
+import { useEffect, useMemo } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { useFormik } from "formik";
+import { ListTodo, Loader2, Send } from "lucide-react";
+import { useToast } from "../components/ToastProvider";
+import { createTask } from "../redux/actions/taskActions";
+import { fetchProjectOptions } from "../redux/actions/projectActions";
+import { clearTaskStatus } from "../redux/slices/taskSlice";
+import { taskValidationSchema } from "../validations/taskValidation";
 
 const inputClass =
-  "w-full rounded-xl border border-border-default bg-white px-3.5 py-2.5 text-sm text-brand-navy outline-none transition placeholder:text-neutral-400 focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/10";
+  "w-full rounded-xl border border-border-default bg-white px-3.5 py-2.5 text-sm text-brand-navy outline-none transition placeholder:text-neutral-400 focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/10 disabled:cursor-not-allowed disabled:bg-surface-muted";
 
 const getLocalDate = () => {
   const now = new Date();
@@ -10,50 +17,101 @@ const getLocalDate = () => {
   return new Date(now.getTime() - offset * 60000).toISOString().split("T")[0];
 };
 
-const projects = [
-  "Website Redesign",
-  "Mobile Application",
-  "CRM Integration",
-  "Internal Portal",
-];
+const initialValues = {
+  date: getLocalDate(),
+  hours: "",
+  minutes: "",
+  project_id: "",
+  description: "",
+};
+
+const apiId = (value) =>
+  /^\d+$/.test(String(value)) ? Number(value) : String(value);
 
 export default function AddTask() {
-  const [form, setForm] = useState({
-    date: getLocalDate(),
-    hours: "",
-    minutes: "",
-    project: "",
-    description: "",
-  });
-  const [errors, setErrors] = useState({});
-  const [message, setMessage] = useState("");
+  const dispatch = useDispatch();
+  const { showToast } = useToast();
+  const {
+    projectOptions,
+    projectOptionsLoading,
+    projectOptionsError,
+  } = useSelector((state) => state.projects);
+  const { creating } = useSelector((state) => state.tasks);
 
-  const updateField = (field, value) => {
-    setForm((current) => ({ ...current, [field]: value }));
-    setErrors((current) => ({ ...current, [field]: "" }));
-    setMessage("");
-  };
+  const projects = useMemo(
+    () =>
+      projectOptions
+        .map((project) => {
+          const id = project.id ?? project.project_id;
+          const name =
+            project.name ||
+            project.project_name ||
+            project.title ||
+            "Unnamed project";
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
+          return id === undefined || id === null
+            ? null
+            : { id: String(id), name };
+        })
+        .filter(Boolean),
+    [projectOptions],
+  );
 
-    const nextErrors = {};
-    if (!form.date) nextErrors.date = "Please select a date.";
-    if (!form.hours) nextErrors.hours = "Please select hours.";
-    if (!form.minutes) nextErrors.minutes = "Please select minutes.";
-    if (!form.project) nextErrors.project = "Please select a project.";
-    if (!form.description.trim()) nextErrors.description = "Please enter a task description.";
+  useEffect(() => {
+    dispatch(clearTaskStatus());
+    dispatch(fetchProjectOptions({ page: 1, per_page: 100 }));
+  }, [dispatch]);
 
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length === 0) {
-      setMessage("Task added successfully.");
-    } else {
-      setMessage("");
+  useEffect(() => {
+    if (projectOptionsError) {
+      showToast({
+        type: "error",
+        title: "Unable to load projects",
+        message: projectOptionsError,
+      });
     }
-  };
+  }, [projectOptionsError, showToast]);
+
+  const formik = useFormik({
+    initialValues,
+    validationSchema: taskValidationSchema,
+    onSubmit: async (values, { resetForm }) => {
+      const payload = {
+        date: values.date,
+        minutes: Number(values.hours) * 60 + Number(values.minutes),
+        project_id: apiId(values.project_id),
+        description: values.description.trim(),
+      };
+
+      try {
+        const response = await dispatch(createTask(payload)).unwrap();
+
+        showToast({
+          type: "success",
+          title: "Task added",
+          message: response?.message || "Task added successfully.",
+        });
+        resetForm({
+          values: { ...initialValues, date: getLocalDate() },
+        });
+      } catch (error) {
+        showToast({
+          type: "error",
+          title: "Unable to add task",
+          message:
+            typeof error === "string" ? error : "Failed to add task.",
+        });
+      }
+    },
+  });
+
+  const fieldError = (field) =>
+    formik.touched[field] && formik.errors[field] ? (
+      <p className="mt-1.5 text-xs text-danger">{formik.errors[field]}</p>
+    ) : null;
 
   return (
-    <div className="min-h-screen bg-page px-4 pb-8 pt-20 sm:px-6 lg:px-8 lg:pt-8">
+    <div className="min-h-screen bg-page px-4 pb-8 pt-20 sm:px-6 sm:pt-20 lg:px-8 lg:pt-8">
       <header className="mb-6">
         <div className="mb-2 flex items-center gap-2 text-xs font-medium text-neutral-500">
           <span>Trigvent</span>
@@ -81,26 +139,35 @@ export default function AddTask() {
               <ListTodo size={20} />
             </span>
             <div>
-              <h2 className="text-base font-semibold text-brand-navy">Task Details</h2>
-              <p className="mt-1 text-sm text-neutral-500">Enter the date, time and work description.</p>
+              <h2 className="text-base font-semibold text-brand-navy">
+                Task Details
+              </h2>
+              <p className="mt-1 text-sm text-neutral-500">
+                Enter the date, time and work description.
+              </p>
             </div>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} noValidate>
+        <form onSubmit={formik.handleSubmit} noValidate>
           <div className="grid grid-cols-1 gap-x-6 gap-y-5 p-5 sm:p-6 lg:p-7">
             <div>
-              <label htmlFor="taskDate" className="mb-2 block text-sm font-medium text-text-secondary">
+              <label
+                htmlFor="taskDate"
+                className="mb-2 block text-sm font-medium text-text-secondary"
+              >
                 Date <span className="ml-1 text-danger">*</span>
               </label>
               <input
                 id="taskDate"
+                name="date"
                 type="date"
-                value={form.date}
-                onChange={(event) => updateField("date", event.target.value)}
+                value={formik.values.date}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
                 className={inputClass}
               />
-              {errors.date && <p className="mt-1.5 text-xs text-danger">{errors.date}</p>}
+              {fieldError("date")}
             </div>
 
             <div>
@@ -110,83 +177,104 @@ export default function AddTask() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <select
+                    name="hours"
                     aria-label="Hours"
-                    value={form.hours}
-                    onChange={(event) => updateField("hours", event.target.value)}
+                    value={formik.values.hours}
+                    onChange={formik.handleChange}
+                    onBlur={formik.handleBlur}
                     className={inputClass}
                   >
                     <option value="">Select Hours</option>
-                    {Array.from({ length: 24 }, (_, hour) => (
-                      <option key={hour} value={hour}>{String(hour).padStart(2, "0")}</option>
+                    {Array.from({ length: 25 }, (_, hour) => (
+                      <option key={hour} value={hour}>
+                        {String(hour).padStart(2, "0")}
+                      </option>
                     ))}
                   </select>
-                  {errors.hours && <p className="mt-1.5 text-xs text-danger">{errors.hours}</p>}
+                  {fieldError("hours")}
                 </div>
                 <div>
                   <select
+                    name="minutes"
                     aria-label="Minutes"
-                    value={form.minutes}
-                    onChange={(event) => updateField("minutes", event.target.value)}
+                    value={formik.values.minutes}
+                    onChange={formik.handleChange}
+                    onBlur={formik.handleBlur}
                     className={inputClass}
                   >
                     <option value="">Select Minutes</option>
                     {[0, 15, 30, 45].map((minute) => (
-                      <option key={minute} value={minute}>{String(minute).padStart(2, "0")}</option>
+                      <option key={minute} value={minute}>
+                        {String(minute).padStart(2, "0")}
+                      </option>
                     ))}
                   </select>
-                  {errors.minutes && <p className="mt-1.5 text-xs text-danger">{errors.minutes}</p>}
+                  {fieldError("minutes")}
                 </div>
               </div>
             </div>
 
             <div>
-              <label htmlFor="project" className="mb-2 block text-sm font-medium text-text-secondary">
+              <label
+                htmlFor="project_id"
+                className="mb-2 block text-sm font-medium text-text-secondary"
+              >
                 Select Project <span className="ml-1 text-danger">*</span>
               </label>
               <select
-                id="project"
-                value={form.project}
-                onChange={(event) => updateField("project", event.target.value)}
+                id="project_id"
+                name="project_id"
+                value={formik.values.project_id}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                disabled={projectOptionsLoading || Boolean(projectOptionsError)}
                 className={inputClass}
               >
-                <option value="">Select Project</option>
+                <option value="">
+                  {projectOptionsLoading ? "Loading projects..." : "Select Project"}
+                </option>
                 {projects.map((project) => (
-                  <option key={project} value={project}>{project}</option>
+                  <option key={project.id} value={project.id}>
+                    {project.name}
+                  </option>
                 ))}
               </select>
-              {errors.project && <p className="mt-1.5 text-xs text-danger">{errors.project}</p>}
+              {fieldError("project_id")}
             </div>
 
             <div>
-              <label htmlFor="description" className="mb-2 block text-sm font-medium text-text-secondary">
+              <label
+                htmlFor="description"
+                className="mb-2 block text-sm font-medium text-text-secondary"
+              >
                 Task Description <span className="ml-1 text-danger">*</span>
               </label>
               <textarea
                 id="description"
+                name="description"
                 rows={6}
-                value={form.description}
-                onChange={(event) => updateField("description", event.target.value)}
+                value={formik.values.description}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
                 placeholder="Describe your task here..."
                 className={`${inputClass} resize-y`}
               />
-              {errors.description && <p className="mt-1.5 text-xs text-danger">{errors.description}</p>}
+              {fieldError("description")}
             </div>
           </div>
-
-          {message && (
-            <p role="status" className="mx-5 mb-5 flex items-center gap-2 rounded-xl border border-brand-teal-soft bg-brand-teal-soft px-4 py-3 text-sm font-medium text-brand-teal-dark sm:mx-7">
-              <CheckCircle2 size={17} />
-              {message}
-            </p>
-          )}
 
           <div className="flex justify-end border-t border-border-default px-5 py-4 sm:px-7">
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-xl bg-brand-teal px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-brand-teal-dark focus:outline-none focus:ring-4 focus:ring-brand-teal/20"
+              disabled={creating || projectOptionsLoading}
+              className="inline-flex items-center gap-2 rounded-xl bg-brand-teal px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-brand-teal-dark focus:outline-none focus:ring-4 focus:ring-brand-teal/20 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <Send size={17} />
-              Add Task
+              {creating ? (
+                <Loader2 size={17} className="animate-spin" />
+              ) : (
+                <Send size={17} />
+              )}
+              {creating ? "Adding Task..." : "Add Task"}
             </button>
           </div>
         </form>

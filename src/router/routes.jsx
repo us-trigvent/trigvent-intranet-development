@@ -28,13 +28,18 @@ import ProjectDetails from "../pages/ProjectDetails";
 import ProjectMilestones from "../pages/ProjectMilestones";
 import AddProjectMilestone from "../pages/AddProjectMilestone";
 import Tasks from "../pages/Tasks";
+import TaskList from "../pages/TaskList";
+import TaskRequests from "../pages/TaskRequests";
 import AddCompOffCredit from "../pages/AddCompOffCredit";
+import CompOffRecords from "../pages/CompOffRecords";
+import AccruedLeaveLogs from "../pages/AccruedLeaveLogs";
 import Settings from "../pages/Settings";
 import AddAttendance from "../pages/AddAttendance";
 import UploadAttendance from "../pages/UploadAttendance";
 import AddProject from "../pages/AddProject";
 import AddTask from "../pages/AddTask";
 import AddLoan from "../pages/AddLoan";
+import LoanListing from "../pages/LoanListing";
 import PaySlipsSetting from "../pages/PaySlipsSetting";
 import AddTrainee from "../pages/AddTrainee";
 import AddPayment from "../pages/AddPayment";
@@ -136,6 +141,14 @@ export const router = createBrowserRouter([
         element: <AddCompOffCredit />,
       },
       {
+        path: "leaves/comp-off-records",
+        element: <CompOffRecords />,
+      },
+      {
+        path: "leaves/accrued-log",
+        element: <AccruedLeaveLogs />,
+      },
+      {
         path: "leaves/listing",
         element: <LeaveListing />,
       },
@@ -189,12 +202,28 @@ export const router = createBrowserRouter([
         element: <Tasks />,
       },
       {
+        path: "tasks/listing",
+        element: <Tasks />,
+      },
+      {
+        path: "tasks/my",
+        element: <TaskList scope="my" />,
+      },
+      {
+        path: "tasks/request",
+        element: <TaskRequests />,
+      },
+      {
         path: "tasks/add",
         element: <AddTask />,
       },
       {
         path: "financial/add-loan",
         element: <AddLoan />,
+      },
+      {
+        path: "financial/loan-listings",
+        element: <LoanListing />,
       },
       {
         path: "financial/payslips-settings",

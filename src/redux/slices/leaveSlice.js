@@ -1,5 +1,8 @@
 import { createSlice } from "@reduxjs/toolkit";
-import { submitLeaveRequest } from "../actions/leaveActions";
+import {
+  fetchAccruedLeaveLogs,
+  submitLeaveRequest,
+} from "../actions/leaveActions";
 
 const leaveSlice = createSlice({
   name: "leaves",
@@ -7,6 +10,11 @@ const leaveSlice = createSlice({
     submitting: false,
     submitError: null,
     submitSuccess: null,
+    accruedLogs: [],
+    accruedLogsPagination: { page: 1, perPage: 13, total: 0 },
+    accruedLogsLoading: false,
+    accruedLogsError: null,
+    currentAccruedLogsRequestId: null,
   },
   reducers: {
     clearLeaveStatus: (state) => {
@@ -16,6 +24,27 @@ const leaveSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
+      .addCase(fetchAccruedLeaveLogs.pending, (state, action) => {
+        state.accruedLogsLoading = true;
+        state.accruedLogsError = null;
+        state.currentAccruedLogsRequestId = action.meta.requestId;
+      })
+      .addCase(fetchAccruedLeaveLogs.fulfilled, (state, action) => {
+        if (state.currentAccruedLogsRequestId !== action.meta.requestId) return;
+
+        state.accruedLogsLoading = false;
+        state.accruedLogs = action.payload.records;
+        state.accruedLogsPagination = action.payload.pagination;
+        state.currentAccruedLogsRequestId = null;
+      })
+      .addCase(fetchAccruedLeaveLogs.rejected, (state, action) => {
+        if (state.currentAccruedLogsRequestId !== action.meta.requestId) return;
+
+        state.accruedLogsLoading = false;
+        state.accruedLogsError =
+          action.payload || "Unable to fetch accrued leave logs.";
+        state.currentAccruedLogsRequestId = null;
+      })
       .addCase(submitLeaveRequest.pending, (state) => {
         state.submitting = true;
         state.submitError = null;

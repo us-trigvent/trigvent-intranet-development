@@ -1,6 +1,10 @@
 
 import { createSlice } from "@reduxjs/toolkit";
-import { createProject, fetchProjectById } from "../actions/projectActions";
+import {
+    createProject,
+    fetchProjectById,
+    fetchProjectOptions,
+} from "../actions/projectActions";
 
 const initialState = {
     creating: false,
@@ -11,6 +15,10 @@ const initialState = {
     projectDetailLoading: false,
     projectDetailError: null,
     currentProjectDetailRequestId: null,
+    projectOptions: [],
+    projectOptionsLoading: false,
+    projectOptionsError: null,
+    currentProjectOptionsRequestId: null,
 };
 
 const projectSlice = createSlice({
@@ -41,6 +49,34 @@ const projectSlice = createSlice({
 
     extraReducers: (builder) => {
         builder
+            .addCase(fetchProjectOptions.pending, (state, action) => {
+                state.projectOptionsLoading = true;
+                state.projectOptionsError = null;
+                state.currentProjectOptionsRequestId = action.meta.requestId;
+            })
+            .addCase(fetchProjectOptions.fulfilled, (state, action) => {
+                if (
+                    state.currentProjectOptionsRequestId !== action.meta.requestId
+                ) {
+                    return;
+                }
+
+                state.projectOptions = action.payload;
+                state.projectOptionsLoading = false;
+                state.currentProjectOptionsRequestId = null;
+            })
+            .addCase(fetchProjectOptions.rejected, (state, action) => {
+                if (
+                    state.currentProjectOptionsRequestId !== action.meta.requestId
+                ) {
+                    return;
+                }
+
+                state.projectOptionsLoading = false;
+                state.projectOptionsError =
+                    action.payload || "Failed to fetch project options.";
+                state.currentProjectOptionsRequestId = null;
+            })
             .addCase(createProject.pending, (state) => {
                 state.creating = true;
                 state.error = null;

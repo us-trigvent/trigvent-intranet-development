@@ -1,5 +1,5 @@
-import PlaceholderPage from './PlaceholderPage';
+import TaskList from "./TaskList";
 
 export default function Tasks() {
-  return <PlaceholderPage title="Tasks" />;
+  return <TaskList scope="all" />;
 }
