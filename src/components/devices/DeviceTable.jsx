@@ -412,7 +412,7 @@ export default function DeviceTable({
                 headerName: "Sr. No.",
                 cellSx: {
                     width: 75,
-                    color: "#64748B",
+                    color: "var(--color-neutral-600)",
                     fontWeight: 600,
                 },
                 render: (_, __, index) =>

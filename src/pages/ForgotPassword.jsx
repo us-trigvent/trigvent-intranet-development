@@ -48,7 +48,7 @@ export default function ForgotPassword() {
 
   return (
     <main className="min-h-screen bg-surface-muted p-0 sm:grid sm:place-items-center sm:p-6">
-      <div className="grid min-h-screen w-full overflow-hidden bg-white sm:min-h-0 sm:max-w-6xl sm:rounded-[28px] sm:shadow-[0_24px_70px_rgba(32,61,97,0.18)] lg:grid-cols-[0.95fr_1.05fr]">
+      <div className="grid min-h-screen w-full overflow-hidden bg-white sm:min-h-0 sm:max-w-6xl sm:rounded-[28px] sm:shadow-[var(--shadow-dialog)] lg:grid-cols-[0.95fr_1.05fr]">
         <section className="relative hidden overflow-hidden bg-brand-navy px-12 py-10 text-white lg:flex lg:flex-col lg:justify-between">
           <div className="absolute -left-20 -top-20 h-72 w-72 rounded-full bg-brand-teal/20 blur-2xl" />
           <div className="absolute -bottom-24 -right-20 h-80 w-80 rounded-full bg-cyan/15 blur-2xl" />
@@ -65,7 +65,7 @@ export default function ForgotPassword() {
             <div className="mb-7 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-teal shadow-lg shadow-brand-teal/20">
               <ShieldCheck size={28} />
             </div>
-            <p className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-[#70D2D2]">
+            <p className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-brand-teal-light">
               Account Recovery
             </p>
             <h2 className="max-w-md text-4xl font-semibold leading-tight">
@@ -78,7 +78,7 @@ export default function ForgotPassword() {
           </div>
 
           <div className="relative z-10 flex items-center gap-2 text-xs text-neutral-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#70D2D2]" />
+            <span className="h-1.5 w-1.5 rounded-full bg-brand-teal-light" />
             Secure employee access
           </div>
         </section>

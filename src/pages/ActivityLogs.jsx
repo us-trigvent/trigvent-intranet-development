@@ -207,7 +207,7 @@ export default function ActivityLogs() {
     {
       field: "serialNumber",
       headerName: "Sr.no",
-      cellSx: { width: 80, color: "#94A3B8" },
+      cellSx: { width: 80, color: "var(--color-neutral-400)" },
       render: (_, __, index) => index + 1,
     },
     {

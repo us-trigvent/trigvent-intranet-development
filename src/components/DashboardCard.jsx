@@ -11,7 +11,7 @@ export default function DashboardCard({
     <section
       className={`min-w-0 rounded-2xl border
         border-border-default/80 bg-white p-5
-        shadow-[0_2px_8px_rgba(15,23,42,0.035)]
+        shadow-[var(--shadow-card)]
         transition-shadow duration-200 hover:shadow-md
         sm:p-6 ${className}`}
     >

@@ -109,7 +109,7 @@ export default function LeaveListing() {
       {
         field: "serialNumber",
         headerName: "Sr.no",
-        cellSx: { width: 70, color: "#94A3B8" },
+        cellSx: { width: 70, color: "var(--color-neutral-400)" },
         render: (_, __, index) => index + 1,
       },
       { field: "employee", headerName: "Name" },

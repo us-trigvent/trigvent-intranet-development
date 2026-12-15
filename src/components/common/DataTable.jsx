@@ -114,11 +114,11 @@ export default function DataTable({
               width: "100%",
               "& .MuiOutlinedInput-root": {
                 borderRadius: "12px",
-                backgroundColor: "#FFFFFF",
+                backgroundColor: "var(--palette-white)",
                 fontSize: 14,
-                "& fieldset": { borderColor: "#E2E8F0" },
-                "&:hover fieldset": { borderColor: "#94A3B8" },
-                "&.Mui-focused fieldset": { borderColor: "#0D9999", borderWidth: "1px" },
+                "& fieldset": { borderColor: "var(--color-border-default)" },
+                "&:hover fieldset": { borderColor: "var(--color-neutral-400)" },
+                "&.Mui-focused fieldset": { borderColor: "var(--color-brand-teal)", borderWidth: "1px" },
               },
             }}
             slotProps={{
@@ -146,44 +146,51 @@ export default function DataTable({
         component={Paper}
         elevation={0}
         sx={{
-          border: "1px solid #E2E8F0",
+          border: "1px solid var(--color-border-default)",
           borderRadius: "14px",
-          boxShadow: "0 10px 30px rgba(32, 61, 97, 0.07)",
+          boxShadow: "0 10px 30px color-mix(in srgb, var(--palette-navy) 7%, transparent)",
           overflowX: "auto",
           maxHeight: 720,
           fontFamily: "Inter, sans-serif",
           scrollbarWidth: "thin",
-          scrollbarColor: "#91A6BD #EDF2F7",
+          scrollbarColor: "var(--color-neutral-300) var(--color-surface-muted)",
           "&::-webkit-scrollbar": {
             height: 10,
             width: 10,
           },
           "&::-webkit-scrollbar-track": {
-            backgroundColor: "#EDF2F7",
+            backgroundColor: "var(--color-surface-muted)",
             borderRadius: "999px",
           },
           "&::-webkit-scrollbar-thumb": {
-            backgroundColor: "#91A6BD",
-            border: "2px solid #EDF2F7",
+            backgroundColor: "var(--color-neutral-300)",
+            border: "2px solid var(--color-surface-muted)",
             borderRadius: "999px",
           },
           "&::-webkit-scrollbar-thumb:hover": {
-            backgroundColor: "#0D9999",
+            backgroundColor: "var(--color-brand-teal)",
           },
           "&::-webkit-scrollbar-corner": {
-            backgroundColor: "#EDF2F7",
+            backgroundColor: "var(--color-surface-muted)",
           },
         }}
       >
         <Table stickyHeader sx={{ minWidth, fontFamily: "Inter, sans-serif" }}>
           <TableHead>
-            <TableRow sx={{ "& th": { backgroundColor: "#203D61", borderBottom: 0 } }}>
+            <TableRow
+              sx={{
+                "& th": {
+                  backgroundColor: "var(--color-brand-teal-soft)",
+                  borderBottom: "1px solid var(--color-border-default)",
+                },
+              }}
+            >
               {columns.map((column) => (
                 <TableCell
                   key={column.field}
                   align={column.align || "left"}
                   sx={{
-                    color: "#FFFFFF",
+                    color: "var(--color-brand-navy)",
                     fontSize: "11px",
                     fontWeight: 700,
                     letterSpacing: "0.08em",
@@ -201,8 +208,13 @@ export default function DataTable({
                       direction={column.sortDirection || "asc"}
                       onClick={column.onSort}
                       sx={{
-                        color: "#FFFFFF !important",
-                        "& .MuiTableSortLabel-icon": { color: "#FFFFFF !important", opacity: 0.8 },
+                        color: "var(--color-brand-navy) !important",
+                        "&:hover": { color: "var(--color-brand-teal) !important" },
+                        "&.Mui-active": { color: "var(--color-brand-navy) !important" },
+                        "& .MuiTableSortLabel-icon": {
+                          color: "var(--color-brand-teal) !important",
+                          opacity: 0.9,
+                        },
                       }}
                     >
                       {column.headerName}
@@ -227,10 +239,10 @@ export default function DataTable({
               <TableRow
                 key={row[rowKey] ?? rowIndex}
                 sx={{
-                  backgroundColor: (startIndex + rowIndex) % 2 ? "#FAFCFE" : "#FFFFFF",
+                  backgroundColor: (startIndex + rowIndex) % 2 ? "var(--color-surface-subtle)" : "var(--palette-white)",
                   transition: "background-color 160ms ease",
-                  "&:hover": { backgroundColor: "#F0FAFA !important" },
-                  "& td": { borderBottom: "1px solid #EEF2F6" },
+                  "&:hover": { backgroundColor: "var(--color-brand-teal-soft) !important" },
+                  "& td": { borderBottom: "1px solid var(--color-border-light)" },
                   "&:last-child td": { borderBottom: 0 },
                 }}
               >
@@ -241,7 +253,7 @@ export default function DataTable({
                       key={column.field}
                       align={column.align || "left"}
                       sx={{
-                        color: "#334155",
+                        color: "var(--color-text-secondary)",
                         fontFamily: "Inter, sans-serif",
                         fontSize: "14px",
                         lineHeight: 1.5,
@@ -260,7 +272,7 @@ export default function DataTable({
         </Table>
 
         {displayedRows.length === 0 && !loading && (
-          <Box sx={{ py: 6, px: 2, textAlign: "center", color: "#64748B", fontSize: 14 }}>
+          <Box sx={{ py: 6, px: 2, textAlign: "center", color: "var(--color-neutral-600)", fontSize: 14 }}>
             No records found.
           </Box>
         )}

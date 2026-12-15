@@ -254,7 +254,7 @@ export default function Projects() {
     {
       field: "serialNumber",
       headerName: "Sr.No",
-      cellSx: { width: 72, fontWeight: 600, color: "#203D61" },
+      cellSx: { width: 72, fontWeight: 600, color: "var(--color-brand-navy)" },
       render: (_, __, index) => (page - 1) * perPage + index + 1,
     },
     {
@@ -264,7 +264,7 @@ export default function Projects() {
       sortActive: true,
       sortDirection: sortDir,
       onSort: handleSort,
-      cellSx: { minWidth: 180, fontWeight: 600, color: "#203D61" },
+      cellSx: { minWidth: 180, fontWeight: 600, color: "var(--color-brand-navy)" },
       render: (value) => value || "—",
     },
     {

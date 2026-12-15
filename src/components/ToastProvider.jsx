@@ -72,7 +72,7 @@ export function ToastProvider({ children }) {
             <div
               key={toast.id}
               role={toast.type === "error" ? "alert" : "status"}
-              className={`pointer-events-auto flex gap-3 rounded-2xl border bg-white p-4 shadow-[0_16px_40px_rgba(32,61,97,0.18)] ${style.borderClassName}`}
+              className={`pointer-events-auto flex gap-3 rounded-2xl border bg-white p-4 shadow-[var(--shadow-toast)] ${style.borderClassName}`}
             >
               <Icon className={`mt-0.5 shrink-0 ${style.iconClassName}`} size={21} />
               <div className="min-w-0 flex-1">

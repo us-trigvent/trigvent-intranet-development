@@ -45,7 +45,7 @@ export default function EmployeeTable({
   });
 
   const tableColumns = [
-    { field: "serialNumber", headerName: "SL", cellSx: { width: 70, color: "#94A3B8" }, render: (_, __, index) => index + 1 },
+    { field: "serialNumber", headerName: "SL", cellSx: { width: 70, color: "var(--color-neutral-400)" }, render: (_, __, index) => index + 1 },
     { field: "id", headerName: "ID", ...sortProps("id") },
     { field: "employeeCode", headerName: "Employee ID", ...sortProps("employee_code"), render: (_, employee) => employee.employeeCode || employee.id },
     { field: "name", headerName: "Name", ...sortProps("name"), render: (_, employee) => (

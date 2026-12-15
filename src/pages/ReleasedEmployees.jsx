@@ -191,7 +191,7 @@ export default function ReleasedEmployeeListing() {
     {
       field: "serialNumber",
       headerName: "SL",
-      cellSx: { width: 70, color: "#94A3B8" },
+      cellSx: { width: 70, color: "var(--color-neutral-400)" },
       render: (_, __, index) =>
         (currentPage - 1) * currentPerPage + index + 1,
     },

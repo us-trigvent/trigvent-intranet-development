@@ -120,7 +120,7 @@ export default function DeviceLogsListing() {
                 headerName: "Sr.no",
                 cellSx: {
                     width: 75,
-                    color: "#64748B",
+                    color: "var(--color-neutral-600)",
                     fontWeight: 600,
                 },
                 render: (_, __, index) =>

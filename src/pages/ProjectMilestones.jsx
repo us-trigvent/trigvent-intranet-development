@@ -286,13 +286,13 @@ export default function ProjectMilestones() {
       {
         field: "serialNumber",
         headerName: "Sr.No",
-        cellSx: { width: 72, fontWeight: 600, color: "#203D61" },
+        cellSx: { width: 72, fontWeight: 600, color: "var(--color-brand-navy)" },
         render: (_, __, index) => (page - 1) * PER_PAGE + index + 1,
       },
       {
         field: "milestoneNumber",
         headerName: "Milestone Number",
-        cellSx: { minWidth: 150, fontWeight: 600, color: "#203D61" },
+        cellSx: { minWidth: 150, fontWeight: 600, color: "var(--color-brand-navy)" },
       },
       {
         field: "description",

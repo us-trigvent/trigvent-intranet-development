@@ -534,7 +534,7 @@ export default function Dashboard() {
               <div
                 className="flex h-11 w-11 shrink-0
                 items-center justify-center rounded-xl
-                bg-white/10 text-[#77D9D2]"
+                bg-white/10 text-brand-teal-light"
               >
                 <BriefcaseBusiness size={22} />
               </div>
@@ -552,7 +552,7 @@ export default function Dashboard() {
 
                 <div
                   className="mt-4 flex items-center gap-2
-                  text-xs font-medium text-[#77D9D2]"
+                  text-xs font-medium text-brand-teal-light"
                 >
                   <TrendingUp size={15} />
                   Trigvent Employee Portal

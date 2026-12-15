@@ -75,7 +75,7 @@ export default function Login() {
 
   return (
     <main className="min-h-screen bg-surface-muted p-0 sm:grid sm:place-items-center sm:p-6">
-      <div className="grid min-h-screen w-full overflow-hidden bg-white sm:min-h-0 sm:max-w-6xl sm:rounded-[28px] sm:shadow-[0_24px_70px_rgba(32,61,97,0.18)] lg:grid-cols-[0.95fr_1.05fr]">
+      <div className="grid min-h-screen w-full overflow-hidden bg-white sm:min-h-0 sm:max-w-6xl sm:rounded-[28px] sm:shadow-[var(--shadow-dialog)] lg:grid-cols-[0.95fr_1.05fr]">
 
         {/* Left Section */}
         <section className="relative hidden overflow-hidden bg-brand-navy px-12 py-10 text-white lg:flex lg:flex-col lg:justify-between">
@@ -98,7 +98,7 @@ export default function Login() {
               <ShieldCheck size={28} />
             </div>
 
-            <p className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-[#70D2D2]">
+            <p className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-brand-teal-light">
               Employee Workspace
             </p>
 
@@ -114,7 +114,7 @@ export default function Login() {
           </div>
 
           <div className="relative z-10 flex items-center gap-2 text-xs text-neutral-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#70D2D2]" />
+            <span className="h-1.5 w-1.5 rounded-full bg-brand-teal-light" />
             Secure employee access
           </div>
 

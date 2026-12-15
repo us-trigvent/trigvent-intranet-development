@@ -128,13 +128,13 @@ export default function Sidebar() {
                     text-left text-[15px] transition-colors
                     duration-200 ${
                       isActive
-                        ? "bg-navy-muted font-semibold text-white"
-                        : "text-border-muted hover:bg-navy-light"
+                      ? "bg-brand-teal-soft font-semibold text-brand-navy"
+                      : "text-border-muted hover:bg-white/10"
                     }`}
                   >
                     {isActive && (
                       <span className="absolute left-0 top-2.5
-                      h-8 w-1 rounded-r-full bg-brand-teal-light" />
+                    h-8 w-1 rounded-r-full bg-brand-teal" />
                     )}
 
                     <Icon
@@ -142,7 +142,7 @@ export default function Sidebar() {
                       strokeWidth={1.9}
                       className={`shrink-0 ${
                         isActive
-                          ? "text-white"
+                        ? "text-brand-teal"
                           : "text-neutral-300 group-hover:text-white"
                       }`}
                     />
@@ -186,8 +186,8 @@ export default function Sidebar() {
                               text-left text-[14px]
                               transition-colors duration-200 ${
                                 childActive
-                                  ? "bg-navy-muted font-medium text-white"
-                                  : "text-neutral-300 hover:bg-navy-light hover:text-white"
+                                  ? "bg-brand-teal-soft font-medium text-brand-navy"
+                                  : "text-neutral-300 hover:bg-white/10 hover:text-white"
                               }`}
                             >
                               <ChildIcon

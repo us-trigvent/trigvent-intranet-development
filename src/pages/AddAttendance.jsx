@@ -7,6 +7,10 @@ import {
   Users,
   Save,
   Search,
+  Plus,
+  Minus,
+  Check,
+  X,
 } from "lucide-react";
 
 const initialEmployees = [
@@ -76,19 +80,96 @@ export default function AddAttendance() {
     initialEmployees.map((employee) => ({
       ...employee,
       status: "",
+      timeSlots: [{ id: 1, inTime: "09:00", outTime: "18:00", confirmed: false }],
     }))
   );
 
   const [search, setSearch] = useState("");
+  const [confirmTime, setConfirmTime] = useState(null);
 
   const handleStatusChange = (employeeId, status) => {
     setEmployees((previous) =>
       previous.map((employee) =>
         employee.id === employeeId
-          ? { ...employee, status }
+          ? {
+              ...employee,
+              status,
+              timeSlots:
+                status === "Absent"
+                  ? []
+                  : employee.timeSlots.length
+                    ? employee.timeSlots
+                    : [{ id: Date.now(), inTime: "09:00", outTime: "18:00", confirmed: false }],
+            }
           : employee
       )
     );
+  };
+
+  const updateTimeSlot = (employeeId, slotId, field, value) => {
+    setEmployees((previous) =>
+      previous.map((employee) =>
+        employee.id === employeeId
+          ? {
+              ...employee,
+              timeSlots: employee.timeSlots.map((slot) =>
+                slot.id === slotId
+                  ? { ...slot, [field]: value, confirmed: false }
+                  : slot
+              ),
+            }
+          : employee
+      )
+    );
+  };
+
+  const addTimeSlot = (employeeId) => {
+    setEmployees((previous) =>
+      previous.map((employee) =>
+        employee.id === employeeId
+          ? {
+              ...employee,
+              timeSlots: [
+                ...employee.timeSlots,
+                { id: Date.now(), inTime: "", outTime: "", confirmed: false },
+              ],
+            }
+          : employee
+      )
+    );
+  };
+
+  const removeTimeSlot = (employeeId, slotId) => {
+    setEmployees((previous) =>
+      previous.map((employee) =>
+        employee.id === employeeId
+          ? {
+              ...employee,
+              timeSlots: employee.timeSlots.filter((slot) => slot.id !== slotId),
+            }
+          : employee
+      )
+    );
+  };
+
+  const confirmTimeSlot = () => {
+    if (!confirmTime) return;
+
+    setEmployees((previous) =>
+      previous.map((employee) =>
+        employee.id === confirmTime.employeeId
+          ? {
+              ...employee,
+              timeSlots: employee.timeSlots.map((slot) =>
+                slot.id === confirmTime.slotId
+                  ? { ...slot, confirmed: true }
+                  : slot
+              ),
+            }
+          : employee
+      )
+    );
+    setConfirmTime(null);
   };
 
   const filteredEmployees = employees.filter((employee) =>
@@ -101,6 +182,15 @@ export default function AddAttendance() {
     (employee) => employee.status !== ""
   ).length;
 
+  const completedCount = employees.filter(
+    (employee) =>
+      employee.status === "Absent" ||
+      (employee.status &&
+        employee.timeSlots.length &&
+        employee.timeSlots.every((slot) => slot.inTime && slot.outTime) &&
+        employee.timeSlots[0].confirmed)
+  ).length;
+
   const handleSave = () => {
     const unmarked = employees.filter(
       (employee) => !employee.status
@@ -111,11 +201,27 @@ export default function AddAttendance() {
       return;
     }
 
+    const unconfirmed = employees.find(
+      (employee) =>
+        employee.status !== "Absent" &&
+        (!employee.timeSlots.length ||
+          employee.timeSlots.some(
+            (slot) => !slot.inTime || !slot.outTime
+          ) ||
+          !employee.timeSlots[0].confirmed)
+    );
+
+    if (unconfirmed) {
+      alert(`Please complete and confirm time for ${unconfirmed.name}.`);
+      return;
+    }
+
     const attendanceData = {
       date: attendanceDate,
-      records: employees.map(({ id, status }) => ({
+      records: employees.map(({ id, status, timeSlots }) => ({
         employeeId: id,
         status,
+        timeSlots: status === "Absent" ? [] : timeSlots,
       })),
     };
 
@@ -203,6 +309,79 @@ export default function AddAttendance() {
             </div>
 
           </div>
+
+          {confirmTime && (() => {
+            const employee = employees.find(
+              (item) => item.id === confirmTime.employeeId
+            );
+            const slot = employee?.timeSlots.find(
+              (item) => item.id === confirmTime.slotId
+            );
+
+            if (!employee || !slot) return null;
+
+            return (
+              <div
+                className="fixed inset-0 z-[80] flex items-center justify-center bg-navy-dark/50 p-4 backdrop-blur-sm"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="confirm-attendance-time-title"
+                onMouseDown={(event) => {
+                  if (event.target === event.currentTarget) setConfirmTime(null);
+                }}
+              >
+                <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+                  <div className="flex items-start justify-between">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-teal-soft text-brand-teal">
+                      <Clock3 size={23} />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmTime(null)}
+                      aria-label="Close confirmation"
+                      className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-400 hover:bg-surface-subtle hover:text-brand-navy"
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
+
+                  <h2
+                    id="confirm-attendance-time-title"
+                    className="mt-4 text-lg font-semibold text-brand-navy"
+                  >
+                    Confirm attendance time?
+                  </h2>
+                  <p className="mt-2 text-sm leading-6 text-neutral-500">
+                    Confirm the time for{" "}
+                    <span className="font-semibold text-text-secondary">
+                      {employee.name}
+                    </span>
+                    : <span className="font-semibold text-text-secondary">{slot.inTime}</span>
+                    {" "}to{" "}
+                    <span className="font-semibold text-text-secondary">{slot.outTime}</span>.
+                  </p>
+
+                  <div className="mt-6 flex justify-end gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmTime(null)}
+                      className="rounded-xl border border-border-default px-4 py-2.5 text-sm font-semibold text-neutral-600 hover:bg-surface-subtle"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={confirmTimeSlot}
+                      className="inline-flex min-w-24 items-center justify-center gap-2 rounded-xl bg-brand-teal px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-teal-dark"
+                    >
+                      <Check size={16} />
+                      Confirm
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Attendance Summary */}
@@ -301,6 +480,109 @@ export default function AddAttendance() {
 
               </div>
 
+              {employee.status && employee.status !== "Absent" && (
+                <div className="mt-4 rounded-xl border border-border-default bg-surface-subtle/70 p-3">
+                  <div className="mb-3 grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+                    <span className="text-xs font-medium text-neutral-500">
+                      In Time
+                    </span>
+                    <span className="text-xs font-medium text-neutral-500">
+                      Out Time
+                    </span>
+                    <span aria-hidden="true" className="w-8" />
+                  </div>
+
+                  {employee.timeSlots.map((slot, index) => (
+                    <div
+                      key={slot.id}
+                      className="mb-2 grid grid-cols-[1fr_1fr_auto] items-center gap-2 last:mb-0"
+                    >
+                      <input
+                        type="time"
+                        value={slot.inTime}
+                        onChange={(event) =>
+                          updateTimeSlot(
+                            employee.id,
+                            slot.id,
+                            "inTime",
+                            event.target.value
+                          )
+                        }
+                        aria-label={`In time ${index + 1} for ${employee.name}`}
+                        className="min-w-0 rounded-lg border border-border-default bg-white px-2 py-2 text-xs text-neutral-600 outline-none focus:border-brand-teal focus:ring-2 focus:ring-brand-teal/10"
+                      />
+
+                      <input
+                        type="time"
+                        value={slot.outTime}
+                        onChange={(event) =>
+                          updateTimeSlot(
+                            employee.id,
+                            slot.id,
+                            "outTime",
+                            event.target.value
+                          )
+                        }
+                        aria-label={`Out time ${index + 1} for ${employee.name}`}
+                        className="min-w-0 rounded-lg border border-border-default bg-white px-2 py-2 text-xs text-neutral-600 outline-none focus:border-brand-teal focus:ring-2 focus:ring-brand-teal/10"
+                      />
+
+                      {index === 0 ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            slot.confirmed
+                              ? setConfirmTime({
+                                  employeeId: employee.id,
+                                  slotId: slot.id,
+                                  alreadyConfirmed: true,
+                                })
+                              : setConfirmTime({
+                                  employeeId: employee.id,
+                                  slotId: slot.id,
+                                  alreadyConfirmed: false,
+                                })
+                          }
+                          disabled={!slot.inTime || !slot.outTime}
+                          aria-label={`Confirm time for ${employee.name}`}
+                          className={`flex h-8 w-8 items-center justify-center rounded-full transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                            slot.confirmed
+                              ? "bg-brand-teal text-white"
+                              : "bg-white text-brand-teal ring-1 ring-border-default hover:bg-brand-teal-soft"
+                          }`}
+                        >
+                          {slot.confirmed ? (
+                            <Check size={16} strokeWidth={3} />
+                          ) : (
+                            <CheckCircle2 size={16} />
+                          )}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => removeTimeSlot(employee.id, slot.id)}
+                          aria-label={`Remove time slot ${index + 1} for ${employee.name}`}
+                          className="flex h-8 w-8 items-center justify-center rounded-full bg-danger text-white transition hover:bg-danger-dark"
+                        >
+                          <Minus size={16} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+
+                  <div className="mt-3 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => addTimeSlot(employee.id)}
+                      aria-label={`Add another time slot for ${employee.name}`}
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-success text-white shadow-sm transition hover:bg-success-dark"
+                    >
+                      <Plus size={18} strokeWidth={3} />
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Selected Status */}
               <div className="mt-4 text-center">
                 {employee.status ? (
@@ -343,7 +625,7 @@ export default function AddAttendance() {
           <button
             type="button"
             onClick={handleSave}
-            disabled={markedCount !== employees.length}
+            disabled={completedCount !== employees.length}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-teal px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-teal-dark disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Save size={17} />
