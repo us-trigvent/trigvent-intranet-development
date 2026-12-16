@@ -1,5 +1,6 @@
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import {
   CalendarDays,
   Clock3,
@@ -12,50 +13,170 @@ import {
   Check,
   X,
 } from "lucide-react";
+import { fetchEmployees } from "../redux/actions/employeeActions";
+import { fetchAttendanceStatuses } from "../redux/actions/lookupActions";
+import {
+  fetchAttendanceRecords,
+  submitAttendance,
+} from "../redux/actions/attendanceActions";
+import { normalizeEmployee } from "../utils/employeeListingUtils";
+import { useToast } from "../components/ToastProvider";
 
-const initialEmployees = [
-  { id: 1, name: "Admin", designation: "Intern", department: "Engineering" },
-  { id: 2, name: "Anna Here", designation: "Intern", department: "Design" },
-  { id: 3, name: "Bhagwati Verma", designation: "Intern", department: "HR" },
-  { id: 4, name: "Cora Shellie", designation: "Intern", department: "Marketing" },
-  { id: 5, name: "D D", designation: "Intern", department: "Engineering" },
-  { id: 6, name: "Harpreet Singh", designation: "Marketing Executive", department: "Marketing" },
-  { id: 7, name: "John Carter", designation: "Senior Software Engineer", department: "Engineering" },
-  { id: 8, name: "John Connor", designation: "Digital Marketing Executive", department: "Marketing" },
-];
+const attendanceStatusStyles = {
+  present: ["bg-success", "ring-success"],
+  shortday: ["bg-warning", "ring-warning"],
+  halfday: ["bg-info", "ring-info"],
+  quarterday: ["bg-neutral-500", "ring-neutral-500"],
+  absent: ["bg-danger", "ring-danger"],
+};
 
-const attendanceOptions = [
-  {
-    label: "Present",
-    value: "Present",
-    color: "bg-success",
-    active: "ring-2 ring-success ring-offset-2",
-  },
-  {
-    label: "Short Day",
-    value: "Short Day",
-    color: "bg-warning",
-    active: "ring-2 ring-warning ring-offset-2",
-  },
-  {
-    label: "Half Day",
-    value: "Half Day",
-    color: "bg-info",
-    active: "ring-2 ring-info ring-offset-2",
-  },
-  {
-    label: "Quarter Day",
-    value: "Quarter Day",
-    color: "bg-surface-subtle0",
-    active: "ring-2 ring-neutral-500 ring-offset-2",
-  },
-  {
-    label: "Absent",
-    value: "Absent",
-    color: "bg-danger",
-    active: "ring-2 ring-danger-dark ring-offset-2",
-  },
-];
+const getAttendanceOptionStyle = (name) => {
+  const key = name.toLowerCase().replace(/[\s_-]+/g, "");
+  const [color, ring] = attendanceStatusStyles[key] || [
+    "bg-info",
+    "ring-info",
+  ];
+
+  return { color, active: `ring-2 ${ring} ring-offset-2` };
+};
+
+const isAbsentStatus = (status) =>
+  String(status).trim().toLowerCase() === "absent";
+
+const getAttendanceRecordEmployeeId = (record) =>
+  record.employee_id ??
+  record.employeeId ??
+  record.employee?.id ??
+  record.user_id;
+
+const parseAttendanceHours = (value) => {
+  if (typeof value === "number") return value;
+  if (typeof value !== "string") return null;
+
+  const duration = value.trim().match(/^(\d+):([0-5]\d)(?::([0-5]\d))?$/);
+  if (duration) {
+    return (
+      Number(duration[1]) +
+      Number(duration[2]) / 60 +
+      Number(duration[3] || 0) / 3600
+    );
+  }
+
+  const hours = Number(value);
+  return Number.isFinite(hours) ? hours : null;
+};
+
+const getStatusFromHours = (record, statuses) => {
+  const hours = parseAttendanceHours(
+    record.total_hours ?? record.hours_worked ?? record.totalHours
+  );
+  if (hours === null) return null;
+
+  const thresholds = statuses
+    .filter((status) => !isAbsentStatus(status.name))
+    .map((status) => {
+      const minimum = parseAttendanceHours(
+        status.min_hours ??
+          status.minimum_hours ??
+          status.min_working_hours ??
+          status.minimum_working_hours ??
+          status.hours_threshold ??
+          status.threshold_hours ??
+          status.threshold
+      );
+      const maximum = parseAttendanceHours(
+        status.max_hours ??
+          status.maximum_hours ??
+          status.max_working_hours ??
+          status.maximum_working_hours
+      );
+
+      return { status, minimum, maximum };
+    })
+    .filter(({ minimum, maximum }) => minimum !== null || maximum !== null);
+
+  const rangeMatch = thresholds
+    .filter(
+      ({ minimum, maximum }) =>
+        (minimum === null || hours >= minimum) &&
+        (maximum === null || hours <= maximum)
+    )
+    .sort((left, right) => (right.minimum ?? -Infinity) - (left.minimum ?? -Infinity))[0];
+  if (rangeMatch) return rangeMatch.status.name;
+
+  return (
+    thresholds
+      .filter(({ minimum }) => minimum !== null && hours >= minimum)
+      .sort((left, right) => right.minimum - left.minimum)[0]?.status.name ||
+    null
+  );
+};
+
+const getAttendanceRecordStatus = (record, statuses) => {
+  const rawStatus =
+    record.attendance_status ??
+    record.attendance_status_name ??
+    record.status_name ??
+    record.status;
+  const statusName =
+    typeof rawStatus === "object" && rawStatus !== null
+      ? rawStatus.name ?? rawStatus.label ?? rawStatus.status ?? rawStatus.title
+      : rawStatus;
+  const statusId =
+    record.attendance_status_id ??
+    record.status_id ??
+    (typeof rawStatus === "object" && rawStatus !== null ? rawStatus.id : null) ??
+    (typeof statusName === "number" ||
+    (typeof statusName === "string" && /^\d+$/.test(statusName))
+      ? statusName
+      : null);
+
+  const matchedStatus = statuses.find(
+    (status) =>
+      (statusId !== null && String(status.id) === String(statusId)) ||
+      (statusName !== undefined &&
+        statusName !== null &&
+        status.name.toLowerCase() === String(statusName).toLowerCase())
+  );
+  if (matchedStatus) return matchedStatus.name;
+  if (
+    typeof statusName === "string" &&
+    statusName.trim() &&
+    !/^\d+$/.test(statusName)
+  ) {
+    return statusName;
+  }
+
+  const absentValue = record.is_absent ?? record.mark_absent ?? record.absent;
+  const isAbsent =
+    absentValue === true ||
+    absentValue === 1 ||
+    ["1", "true"].includes(String(absentValue).toLowerCase());
+  if (isAbsent) {
+    return (
+      statuses.find((status) => isAbsentStatus(status.name))?.name || "Absent"
+    );
+  }
+
+  const thresholdStatus = getStatusFromHours(record, statuses);
+  if (thresholdStatus) return thresholdStatus;
+
+  return (
+    statuses.find((status) => status.name.toLowerCase() === "present")?.name ||
+    statuses.find((status) => !isAbsentStatus(status.name))?.name ||
+    "Present"
+  );
+};
+
+const getAttendanceRecordTimeSlots = (record) =>
+  (Array.isArray(record.intervals) ? record.intervals : []).map(
+    (interval, index) => ({
+      id: interval.id ?? index + 1,
+      inTime: interval.in ?? interval.in_time ?? "",
+      outTime: interval.out ?? interval.out_time ?? "",
+      confirmed: true,
+    })
+  );
 
 const getInitials = (name) =>
   name
@@ -73,103 +194,238 @@ const getLocalDate = () => {
     .split("T")[0];
 };
 
+const getAttendanceFingerprint = (date, employee) =>
+  JSON.stringify({
+    date,
+    employeeId: employee.id,
+    status: employee.status,
+    markAbsent: isAbsentStatus(employee.status),
+    intervals:
+      isAbsentStatus(employee.status)
+        ? []
+        : employee.timeSlots.map(({ inTime, outTime }) => ({
+            in: inTime,
+            out: outTime,
+          })),
+  });
+
 export default function AddAttendance() {
+  const dispatch = useDispatch();
+  const { showToast } = useToast();
+  const {
+    records: employeeRecords,
+    loading: employeesLoading,
+    error: employeesError,
+  } = useSelector((state) => state.employees);
+  const {
+    records: attendanceStatuses,
+    loading: attendanceStatusesLoading,
+    error: attendanceStatusesError,
+  } = useSelector((state) => state.lookups.attendanceStatuses);
+  const {
+    submitting,
+    records: attendanceRecords,
+    recordsDate: attendanceRecordsDate,
+    recordsLoading: attendanceRecordsLoading,
+    recordsError: attendanceRecordsError,
+  } = useSelector((state) => state.attendance);
   const [attendanceDate, setAttendanceDate] = useState(getLocalDate());
-
-  const [employees, setEmployees] = useState(
-    initialEmployees.map((employee) => ({
-      ...employee,
-      status: "",
-      timeSlots: [{ id: 1, inTime: "09:00", outTime: "18:00", confirmed: false }],
-    }))
-  );
-
+  const [attendanceByEmployee, setAttendanceByEmployee] = useState({});
+  const [savedAttendanceByEmployee, setSavedAttendanceByEmployee] = useState({});
   const [search, setSearch] = useState("");
   const [confirmTime, setConfirmTime] = useState(null);
 
-  const handleStatusChange = (employeeId, status) => {
-    setEmployees((previous) =>
-      previous.map((employee) =>
-        employee.id === employeeId
-          ? {
-              ...employee,
-              status,
-              timeSlots:
-                status === "Absent"
-                  ? []
-                  : employee.timeSlots.length
-                    ? employee.timeSlots
-                    : [{ id: Date.now(), inTime: "09:00", outTime: "18:00", confirmed: false }],
-            }
-          : employee
-      )
+  useEffect(() => {
+    dispatch(fetchEmployees({ page: 1, per_page: 100 }));
+    dispatch(fetchAttendanceStatuses());
+  }, [dispatch]);
+
+  useEffect(() => {
+    dispatch(fetchAttendanceRecords(attendanceDate));
+  }, [attendanceDate, dispatch]);
+
+  const datedAttendanceRecords = useMemo(
+    () =>
+      attendanceRecordsDate === attendanceDate ? attendanceRecords : [],
+    [attendanceDate, attendanceRecords, attendanceRecordsDate]
+  );
+
+  const persistedAttendanceFingerprints = useMemo(() => {
+    const fingerprints = {};
+    datedAttendanceRecords.forEach((record) => {
+      const employeeId = getAttendanceRecordEmployeeId(record);
+      if (employeeId === undefined || employeeId === null) return;
+
+      const status = getAttendanceRecordStatus(record, attendanceStatuses);
+      if (!status) return;
+
+      fingerprints[String(employeeId)] = getAttendanceFingerprint(
+        attendanceDate,
+        {
+          id: employeeId,
+          status,
+          timeSlots: getAttendanceRecordTimeSlots(record),
+        }
+      );
+    });
+
+    return fingerprints;
+  }, [attendanceDate, attendanceStatuses, datedAttendanceRecords]);
+
+  const employees = useMemo(
+    () => {
+      const attendanceById = new Map(
+        datedAttendanceRecords.map((record) => [
+          String(getAttendanceRecordEmployeeId(record)),
+          record,
+        ])
+      );
+
+      return employeeRecords.map((record) => {
+        const employee = normalizeEmployee(record);
+        const key = String(employee.id);
+        const savedRecord = attendanceById.get(key);
+        const localAttendance = attendanceByEmployee[key];
+
+        return {
+          ...employee,
+          designation: employee.designation || employee.role || "—",
+          department: employee.department || "—",
+          status:
+            localAttendance?.status ??
+            (savedRecord
+              ? getAttendanceRecordStatus(savedRecord, attendanceStatuses)
+              : ""),
+          timeSlots:
+            localAttendance?.timeSlots ??
+            (savedRecord
+              ? getAttendanceRecordTimeSlots(savedRecord)
+              : [
+                  {
+                    id: 1,
+                    inTime: "09:00",
+                    outTime: "18:00",
+                    confirmed: false,
+                  },
+                ]),
+        };
+      });
+    },
+    [
+      attendanceByEmployee,
+      attendanceStatuses,
+      datedAttendanceRecords,
+      employeeRecords,
+    ]
+  );
+
+  const updateEmployeeAttendance = (employeeId, updater) => {
+    const employee = employees.find(
+      (item) => String(item.id) === String(employeeId)
     );
+    if (!employee) return;
+
+    const key = String(employeeId);
+    setAttendanceByEmployee((previous) => ({
+      ...previous,
+      [key]: updater(
+        previous[key] || {
+          status: employee.status,
+          timeSlots: employee.timeSlots,
+        }
+      ),
+    }));
+  };
+
+  const handleStatusChange = (employeeId, status) => {
+    updateEmployeeAttendance(employeeId, (employee) => ({
+      ...employee,
+      status,
+      timeSlots:
+        isAbsentStatus(status)
+          ? []
+          : employee.timeSlots.length
+            ? employee.timeSlots
+            : [{ id: Date.now(), inTime: "09:00", outTime: "18:00", confirmed: false }],
+    }));
   };
 
   const updateTimeSlot = (employeeId, slotId, field, value) => {
-    setEmployees((previous) =>
-      previous.map((employee) =>
-        employee.id === employeeId
-          ? {
-              ...employee,
-              timeSlots: employee.timeSlots.map((slot) =>
-                slot.id === slotId
-                  ? { ...slot, [field]: value, confirmed: false }
-                  : slot
-              ),
-            }
-          : employee
-      )
-    );
+    updateEmployeeAttendance(employeeId, (employee) => ({
+      ...employee,
+      timeSlots: employee.timeSlots.map((slot) =>
+        slot.id === slotId
+          ? { ...slot, [field]: value, confirmed: false }
+          : slot
+      ),
+    }));
   };
 
   const addTimeSlot = (employeeId) => {
-    setEmployees((previous) =>
-      previous.map((employee) =>
-        employee.id === employeeId
-          ? {
-              ...employee,
-              timeSlots: [
-                ...employee.timeSlots,
-                { id: Date.now(), inTime: "", outTime: "", confirmed: false },
-              ],
-            }
-          : employee
-      )
-    );
+    updateEmployeeAttendance(employeeId, (employee) => ({
+      ...employee,
+      timeSlots: [
+        ...employee.timeSlots,
+        { id: Date.now(), inTime: "", outTime: "", confirmed: false },
+      ],
+    }));
   };
 
   const removeTimeSlot = (employeeId, slotId) => {
-    setEmployees((previous) =>
-      previous.map((employee) =>
-        employee.id === employeeId
-          ? {
-              ...employee,
-              timeSlots: employee.timeSlots.filter((slot) => slot.id !== slotId),
-            }
-          : employee
-      )
-    );
+    updateEmployeeAttendance(employeeId, (employee) => ({
+      ...employee,
+      timeSlots: employee.timeSlots.filter((slot) => slot.id !== slotId),
+    }));
   };
 
-  const confirmTimeSlot = () => {
+  const confirmTimeSlot = async () => {
     if (!confirmTime) return;
 
-    setEmployees((previous) =>
-      previous.map((employee) =>
-        employee.id === confirmTime.employeeId
-          ? {
-              ...employee,
-              timeSlots: employee.timeSlots.map((slot) =>
-                slot.id === confirmTime.slotId
-                  ? { ...slot, confirmed: true }
-                  : slot
-              ),
-            }
-          : employee
-      )
+    const employee = employees.find(
+      (item) => String(item.id) === String(confirmTime.employeeId)
     );
-    setConfirmTime(null);
+    if (!employee) return;
+
+    try {
+      await dispatch(
+        submitAttendance({
+          date: attendanceDate,
+          records: [
+            {
+              employeeId: employee.id,
+              employeeName: employee.name,
+              status: employee.status,
+              timeSlots: employee.timeSlots,
+            },
+          ],
+        })
+      ).unwrap();
+      updateEmployeeAttendance(confirmTime.employeeId, (current) => ({
+        ...current,
+        timeSlots: current.timeSlots.map((slot) =>
+          slot.id === confirmTime.slotId ? { ...slot, confirmed: true } : slot
+        ),
+      }));
+      setSavedAttendanceByEmployee((previous) => ({
+        ...previous,
+        [String(employee.id)]: getAttendanceFingerprint(attendanceDate, employee),
+      }));
+      setConfirmTime(null);
+      showToast({
+        type: "success",
+        title: "Attendance saved",
+        message: `Attendance saved for ${employee.name}.`,
+      });
+    } catch (error) {
+      showToast({
+        type: "error",
+        title: "Unable to save attendance",
+        message:
+          typeof error === "string"
+            ? error
+            : error?.message || "Please try again.",
+      });
+    }
   };
 
   const filteredEmployees = employees.filter((employee) =>
@@ -184,26 +440,46 @@ export default function AddAttendance() {
 
   const completedCount = employees.filter(
     (employee) =>
-      employee.status === "Absent" ||
+      isAbsentStatus(employee.status) ||
       (employee.status &&
         employee.timeSlots.length &&
         employee.timeSlots.every((slot) => slot.inTime && slot.outTime) &&
         employee.timeSlots[0].confirmed)
   ).length;
 
-  const handleSave = () => {
+  const pendingEmployees = employees.filter(
+    (employee) =>
+      (savedAttendanceByEmployee[String(employee.id)] ??
+        persistedAttendanceFingerprints[String(employee.id)]) !==
+      getAttendanceFingerprint(attendanceDate, employee)
+  );
+
+  const handleSave = async () => {
+    if (employees.length === 0) {
+      showToast({
+        type: "error",
+        title: "No employees available",
+        message: "Load employees before submitting attendance.",
+      });
+      return;
+    }
+
     const unmarked = employees.filter(
       (employee) => !employee.status
     );
 
     if (unmarked.length > 0) {
-      alert(`Please mark attendance for all employees. ${unmarked.length} remaining.`);
+      showToast({
+        type: "error",
+        title: "Attendance incomplete",
+        message: `Please mark attendance for all employees. ${unmarked.length} remaining.`,
+      });
       return;
     }
 
     const unconfirmed = employees.find(
       (employee) =>
-        employee.status !== "Absent" &&
+        !isAbsentStatus(employee.status) &&
         (!employee.timeSlots.length ||
           employee.timeSlots.some(
             (slot) => !slot.inTime || !slot.outTime
@@ -212,23 +488,68 @@ export default function AddAttendance() {
     );
 
     if (unconfirmed) {
-      alert(`Please complete and confirm time for ${unconfirmed.name}.`);
+      showToast({
+        type: "error",
+        title: "Attendance time not confirmed",
+        message: `Please complete and confirm time for ${unconfirmed.name}.`,
+      });
       return;
     }
 
-    const attendanceData = {
-      date: attendanceDate,
-      records: employees.map(({ id, status, timeSlots }) => ({
-        employeeId: id,
-        status,
-        timeSlots: status === "Absent" ? [] : timeSlots,
-      })),
-    };
+    if (pendingEmployees.length === 0) {
+      showToast({
+        type: "info",
+        title: "Attendance is up to date",
+        message: "There are no unsaved attendance records.",
+      });
+      return;
+    }
 
-    // Connect attendance API here.
-    console.log("Attendance Data:", attendanceData);
+    try {
+      await dispatch(
+        submitAttendance({
+          date: attendanceDate,
+          records: pendingEmployees.map(({ id, name, status, timeSlots }) => ({
+            employeeId: id,
+            employeeName: name,
+            status,
+            timeSlots: isAbsentStatus(status) ? [] : timeSlots,
+          })),
+        })
+      ).unwrap();
+      setSavedAttendanceByEmployee((previous) =>
+        pendingEmployees.reduce(
+          (saved, employee) => ({
+            ...saved,
+            [String(employee.id)]: getAttendanceFingerprint(
+              attendanceDate,
+              employee
+            ),
+          }),
+          previous
+        )
+      );
+      showToast({
+        type: "success",
+        title: "Attendance saved",
+        message: "Attendance was saved for all pending employees.",
+      });
+    } catch (error) {
+      showToast({
+        type: "error",
+        title: "Unable to save attendance",
+        message:
+          typeof error === "string"
+            ? error
+            : error?.message || "Please try again.",
+      });
+    }
+  };
 
-    alert("Attendance marked successfully!");
+  const handleAttendanceDateChange = (date) => {
+    setAttendanceByEmployee({});
+    setSavedAttendanceByEmployee({});
+    setAttendanceDate(date);
   };
 
   return (
@@ -303,7 +624,7 @@ export default function AddAttendance() {
               <input
                 type="date"
                 value={attendanceDate}
-                onChange={(e) => setAttendanceDate(e.target.value)}
+                onChange={(e) => handleAttendanceDateChange(e.target.value)}
                 className="w-full border-0 bg-transparent py-2.5 text-sm text-neutral-600 outline-none"
               />
             </div>
@@ -372,10 +693,11 @@ export default function AddAttendance() {
                     <button
                       type="button"
                       onClick={confirmTimeSlot}
-                      className="inline-flex min-w-24 items-center justify-center gap-2 rounded-xl bg-brand-teal px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-teal-dark"
+                      disabled={submitting}
+                      className="inline-flex min-w-32 items-center justify-center gap-2 rounded-xl bg-brand-teal px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-teal-dark disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       <Check size={16} />
-                      Confirm
+                      {submitting ? "Saving..." : "Confirm & Save"}
                     </button>
                   </div>
                 </div>
@@ -410,10 +732,67 @@ export default function AddAttendance() {
 
         </div>
 
-        {/* Employee Cards */}
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        {attendanceStatusesLoading && (
+          <p className="mb-5 text-sm text-neutral-500" role="status">
+            Loading attendance statuses...
+          </p>
+        )}
+        {attendanceStatusesError && (
+          <div
+            className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger"
+            role="alert"
+          >
+            <span>Unable to load attendance statuses: {attendanceStatusesError}</span>
+            <button
+              type="button"
+              onClick={() => dispatch(fetchAttendanceStatuses())}
+              className="font-semibold underline"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
-          {filteredEmployees.map((employee) => (
+        {/* Employee Cards */}
+        {attendanceRecordsError ? (
+          <div
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger"
+            role="alert"
+          >
+            <span>Unable to load attendance for {attendanceDate}: {attendanceRecordsError}</span>
+            <button
+              type="button"
+              onClick={() => dispatch(fetchAttendanceRecords(attendanceDate))}
+              className="font-semibold underline"
+            >
+              Retry
+            </button>
+          </div>
+        ) : employeesLoading ||
+          attendanceRecordsLoading ||
+          attendanceRecordsDate !== attendanceDate ? (
+          <div className="rounded-xl border border-border-default py-16 text-center text-sm text-neutral-500">
+            Loading employees and attendance...
+          </div>
+        ) : employeesError ? (
+          <div
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger"
+            role="alert"
+          >
+            <span>{employeesError}</span>
+            <button
+              type="button"
+              onClick={() => dispatch(fetchEmployees({ page: 1, per_page: 100 }))}
+              className="font-semibold underline"
+            >
+              Retry
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+
+              {filteredEmployees.map((employee) => (
 
             <div
               key={employee.id}
@@ -458,29 +837,31 @@ export default function AddAttendance() {
               {/* Attendance Buttons */}
               <div className="flex flex-wrap justify-center gap-2 border-t border-border-light pt-4">
 
-                {attendanceOptions.map((option) => (
+                {attendanceStatuses.map((status) => {
+                  const optionStyle = getAttendanceOptionStyle(status.name);
+                  return (
 
                   <button
-                    key={option.value}
+                    key={status.id}
                     type="button"
                     onClick={() =>
-                      handleStatusChange(employee.id, option.value)
+                      handleStatusChange(employee.id, status.name)
                     }
-                    aria-pressed={employee.status === option.value}
-                    className={`rounded-lg px-2.5 py-2 text-[11px] font-semibold text-white transition hover:opacity-90 ${option.color} ${
-                      employee.status === option.value
-                        ? option.active
+                    aria-pressed={employee.status === status.name}
+                    className={`rounded-lg px-2.5 py-2 text-[11px] font-semibold text-white transition hover:opacity-90 ${optionStyle.color} ${
+                      employee.status === status.name
+                        ? optionStyle.active
                         : "opacity-75"
                     }`}
                   >
-                    {option.label}
+                    {status.name}
                   </button>
-
-                ))}
+                  );
+                })}
 
               </div>
 
-              {employee.status && employee.status !== "Absent" && (
+              {employee.status && !isAbsentStatus(employee.status) && (
                 <div className="mt-4 rounded-xl border border-border-default bg-surface-subtle/70 p-3">
                   <div className="mb-3 grid grid-cols-[1fr_1fr_auto] items-center gap-2">
                     <span className="text-xs font-medium text-neutral-500">
@@ -598,21 +979,23 @@ export default function AddAttendance() {
 
             </div>
 
-          ))}
+              ))}
 
-        </div>
+            </div>
 
-        {/* Empty State */}
-        {filteredEmployees.length === 0 && (
-          <div className="rounded-xl border border-dashed border-border-default py-16 text-center">
-            <Users size={32} className="mx-auto text-neutral-300" />
-            <p className="mt-3 text-sm font-medium text-brand-navy">
-              No employees found
-            </p>
-            <p className="mt-1 text-xs text-neutral-400">
-              Try searching with another name.
-            </p>
-          </div>
+            {/* Empty State */}
+            {filteredEmployees.length === 0 && (
+              <div className="rounded-xl border border-dashed border-border-default py-16 text-center">
+                <Users size={32} className="mx-auto text-neutral-300" />
+                <p className="mt-3 text-sm font-medium text-brand-navy">
+                  No employees found
+                </p>
+                <p className="mt-1 text-xs text-neutral-400">
+                  Try searching with another name.
+                </p>
+              </div>
+            )}
+          </>
         )}
 
         {/* Footer */}
@@ -625,11 +1008,23 @@ export default function AddAttendance() {
           <button
             type="button"
             onClick={handleSave}
-            disabled={completedCount !== employees.length}
+            disabled={
+              employeesLoading ||
+              attendanceRecordsLoading ||
+              attendanceRecordsDate !== attendanceDate ||
+              attendanceRecordsError ||
+              attendanceStatusesLoading ||
+              attendanceStatusesError ||
+              attendanceStatuses.length === 0 ||
+              submitting ||
+              employees.length === 0 ||
+              pendingEmployees.length === 0 ||
+              completedCount !== employees.length
+            }
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-teal px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-teal-dark disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Save size={17} />
-            Save Attendance
+            {submitting ? "Saving Attendance..." : "Save Attendance"}
           </button>
 
         </div>

@@ -1,9 +1,9 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useFormik } from "formik";
 import { ListTodo, Loader2, Send } from "lucide-react";
 import { useToast } from "../components/ToastProvider";
-import { createTask } from "../redux/actions/taskActions";
+import { createTask, fetchValidTaskDates } from "../redux/actions/taskActions";
 import { fetchProjectOptions } from "../redux/actions/projectActions";
 import { clearTaskStatus } from "../redux/slices/taskSlice";
 import { taskValidationSchema } from "../validations/taskValidation";
@@ -31,6 +31,7 @@ const apiId = (value) =>
 export default function AddTask() {
   const dispatch = useDispatch();
   const { showToast } = useToast();
+  const [validDates, setValidDates] = useState([]);
   const {
     projectOptions,
     projectOptionsLoading,
@@ -60,6 +61,10 @@ export default function AddTask() {
   useEffect(() => {
     dispatch(clearTaskStatus());
     dispatch(fetchProjectOptions({ page: 1, per_page: 100 }));
+    dispatch(fetchValidTaskDates())
+      .unwrap()
+      .then(setValidDates)
+      .catch(() => setValidDates([]));
   }, [dispatch]);
 
   useEffect(() => {
@@ -82,6 +87,15 @@ export default function AddTask() {
         project_id: apiId(values.project_id),
         description: values.description.trim(),
       };
+
+      if (payload.minutes < 1 || payload.minutes > 1440) {
+        showToast({
+          type: "error",
+          title: "Invalid task duration",
+          message: "Enter between 1 and 1440 minutes.",
+        });
+        return;
+      }
 
       try {
         const response = await dispatch(createTask(payload)).unwrap();
@@ -165,6 +179,16 @@ export default function AddTask() {
                 value={formik.values.date}
                 onChange={formik.handleChange}
                 onBlur={formik.handleBlur}
+                max={
+                  validDates.length
+                    ? [...validDates].sort().at(-1)
+                    : getLocalDate()
+                }
+                min={
+                  validDates.length
+                    ? [...validDates].sort()[0]
+                    : undefined
+                }
                 className={inputClass}
               />
               {fieldError("date")}

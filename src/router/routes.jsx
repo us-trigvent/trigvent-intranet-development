@@ -30,6 +30,7 @@ import AddProjectMilestone from "../pages/AddProjectMilestone";
 import Tasks from "../pages/Tasks";
 import TaskList from "../pages/TaskList";
 import TaskRequests from "../pages/TaskRequests";
+import TaskReports from "../pages/TaskReports";
 import AddCompOffCredit from "../pages/AddCompOffCredit";
 import CompOffRecords from "../pages/CompOffRecords";
 import AccruedLeaveLogs from "../pages/AccruedLeaveLogs";
@@ -212,6 +213,10 @@ export const router = createBrowserRouter([
       {
         path: "tasks/request",
         element: <TaskRequests />,
+      },
+      {
+        path: "tasks/reports",
+        element: <TaskReports />,
       },
       {
         path: "tasks/add",

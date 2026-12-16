@@ -15,4 +15,12 @@ export const taskValidationSchema = Yup.object({
   description: Yup.string()
     .trim()
     .required("Please enter a task description."),
-});
+}).test(
+  "valid-duration",
+  "Time must be between 1 and 1440 minutes.",
+  (values) => {
+    const totalMinutes =
+      Number(values.hours || 0) * 60 + Number(values.minutes || 0);
+    return totalMinutes >= 1 && totalMinutes <= 1440;
+  },
+);

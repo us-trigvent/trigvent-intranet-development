@@ -12,12 +12,17 @@ const lookupRows = (payload, collection) => {
     leave_managers: "leave_manager",
     leave_categories: "leave_category",
     leave_types: "leave_type",
+    attendance_statuses: "attendance_status",
   }[collection];
   const rows = [
     payload?.data?.data,
     payload?.data?.[collection],
+    payload?.data?.statuses,
+    payload?.data?.attendanceStatuses,
     payload?.data,
     payload?.[collection],
+    payload?.statuses,
+    payload?.attendanceStatuses,
   ].find(Array.isArray);
 
   if (!rows) {
@@ -38,16 +43,60 @@ const lookupRows = (payload, collection) => {
         item?.leave_manager_id ??
         item?.leave_category_id ??
         item?.leave_type_id ??
+        item?.attendance_status_id ??
+        item?.status_id ??
         item?.[singular] ??
+        item?.status_name ??
+        item?.status ??
         item?.code;
       const currencyCode =
         collection === "currencies"
           ? item?.currency_code ?? item?.code
           : undefined;
+      const attendanceThresholds =
+        collection === "attendance_statuses"
+          ? {
+              ...(item?.min_hours !== undefined ||
+              item?.minimum_hours !== undefined ||
+              item?.min_working_hours !== undefined ||
+              item?.minimum_working_hours !== undefined
+                ? {
+                    min_hours:
+                      item?.min_hours ??
+                      item?.minimum_hours ??
+                      item?.min_working_hours ??
+                      item?.minimum_working_hours,
+                  }
+                : {}),
+              ...(item?.max_hours !== undefined ||
+              item?.maximum_hours !== undefined ||
+              item?.max_working_hours !== undefined ||
+              item?.maximum_working_hours !== undefined
+                ? {
+                    max_hours:
+                      item?.max_hours ??
+                      item?.maximum_hours ??
+                      item?.max_working_hours ??
+                      item?.maximum_working_hours,
+                  }
+                : {}),
+              ...(item?.threshold !== undefined ||
+              item?.hours_threshold !== undefined ||
+              item?.threshold_hours !== undefined
+                ? {
+                    threshold:
+                      item?.threshold ??
+                      item?.hours_threshold ??
+                      item?.threshold_hours,
+                  }
+                : {}),
+            }
+          : {};
 
       return {
         id,
         ...(currencyCode ? { code: String(currencyCode) } : {}),
+        ...attendanceThresholds,
         ...(collection === "leave_managers"
           ? {
               managerId:
@@ -60,6 +109,8 @@ const lookupRows = (payload, collection) => {
           item?.label ??
           item?.[`${singular}_name`] ??
           item?.[singular] ??
+          item?.status_name ??
+          item?.status ??
           item?.category ??
           item?.type ??
           item?.currency_code ??
@@ -186,6 +237,17 @@ export const fetchLeaveTypes = createAsyncThunk(
     fetchLookup(
       "/lookups/leave-types",
       "leave_types",
+      undefined,
+      rejectWithValue
+    )
+);
+
+export const fetchAttendanceStatuses = createAsyncThunk(
+  "lookups/fetchAttendanceStatuses",
+  async (_, { rejectWithValue }) =>
+    fetchLookup(
+      "/lookups/attendance-statuses",
+      "attendance_statuses",
       undefined,
       rejectWithValue
     )

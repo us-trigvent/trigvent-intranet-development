@@ -1,6 +1,7 @@
 import { createSlice } from "@reduxjs/toolkit";
 import {
   fetchCities,
+  fetchAttendanceStatuses,
   fetchCurrencies,
   fetchDepartments,
   fetchDesignations,
@@ -30,6 +31,7 @@ const lookupSlice = createSlice({
     leaveManagers: { ...initialLookup },
     leaveCategories: { ...initialLookup },
     leaveTypes: { ...initialLookup },
+    attendanceStatuses: { ...initialLookup },
   },
   reducers: {
     clearDesignations: (state) => {
@@ -74,6 +76,7 @@ const lookupSlice = createSlice({
     addLookupCases(fetchLeaveManagers, "leaveManagers");
     addLookupCases(fetchLeaveCategories, "leaveCategories");
     addLookupCases(fetchLeaveTypes, "leaveTypes");
+    addLookupCases(fetchAttendanceStatuses, "attendanceStatuses");
   },
 });
 

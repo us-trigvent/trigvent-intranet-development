@@ -1,10 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Inbox } from "lucide-react";
+import { Check, Edit2, Inbox, Plus, Trash2, X } from "lucide-react";
 import DataTable from "../components/common/DataTable";
+import Button from "../components/common/Button";
 import { useToast } from "../components/ToastProvider";
 import { fetchEmployees } from "../redux/actions/employeeActions";
-import { fetchTaskRequests } from "../redux/actions/taskActions";
+import {
+  approveTaskRequest,
+  fetchTaskRequests,
+  fetchTaskRequestsOwn,
+  rejectTaskRequest,
+  submitTaskRequest,
+  updateTaskRequest,
+  withdrawTaskRequest,
+} from "../redux/actions/taskActions";
 
 const inputClass =
   "h-10 w-full rounded-lg border border-border-default bg-white px-3 text-sm text-brand-navy outline-none transition focus:border-brand-teal focus:ring-2 focus:ring-brand-teal/10";
@@ -131,6 +140,15 @@ export default function TaskRequests() {
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
   const [page, setPage] = useState(1);
+  const [scope, setScope] = useState("all");
+  const [ownRecords, setOwnRecords] = useState([]);
+  const [ownPagination, setOwnPagination] = useState({ page: 1, perPage: 25, total: 0 });
+  const [ownLoading, setOwnLoading] = useState(false);
+  const [requestDialog, setRequestDialog] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [confirmOverlap, setConfirmOverlap] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false);
 
   const {
     taskRequests,
@@ -186,8 +204,26 @@ export default function TaskRequests() {
   }, [dispatch]);
 
   useEffect(() => {
-    dispatch(fetchTaskRequests(params));
-  }, [dispatch, params]);
+    if (scope === "all") {
+      dispatch(fetchTaskRequests(params));
+      return;
+    }
+    queueMicrotask(() => setOwnLoading(true));
+    dispatch(fetchTaskRequestsOwn(params))
+      .unwrap()
+      .then((result) => {
+        setOwnRecords(result.records);
+        setOwnPagination(result.pagination);
+      })
+      .catch((error) => {
+        showToast({
+          type: "error",
+          title: "Unable to load task requests",
+          message: typeof error === "string" ? error : "Failed to load task requests.",
+        });
+      })
+      .finally(() => setOwnLoading(false));
+  }, [dispatch, params, scope, showToast]);
 
   useEffect(() => {
     if (employeesError) {
@@ -210,8 +246,9 @@ export default function TaskRequests() {
   }, [showToast, taskRequestsError]);
 
   const rows = useMemo(
-    () =>
-      taskRequests.map((request, index) => ({
+    () => {
+      const source = scope === "all" ? taskRequests : ownRecords;
+      return source.map((request, index) => ({
         id: request.id ?? request.task_request_id ?? `${page}-${index}`,
         name: relationName(
           request.employee ||
@@ -223,6 +260,8 @@ export default function TaskRequests() {
         requestedDates: displayRequestedDates(request),
         reason: request.reason || request.description || "—",
         status: request.status,
+        fromDate: request.from_date || request.start_date,
+        toDate: request.to_date || request.end_date,
         decisionDate:
           request.approved_rejected_on ||
           request.approved_rejected_at ||
@@ -230,12 +269,121 @@ export default function TaskRequests() {
           request.rejected_at ||
           request.approved_on ||
           request.rejected_on,
-      })),
-    [page, taskRequests],
+      }));
+    },
+    [ownRecords, page, scope, taskRequests],
   );
 
-  const columns = useMemo(
-    () => [
+  const refreshRequests = () => {
+    if (scope === "all") {
+      dispatch(fetchTaskRequests(params));
+    } else {
+      dispatch(fetchTaskRequestsOwn(params))
+        .unwrap()
+        .then((result) => {
+          setOwnRecords(result.records);
+          setOwnPagination(result.pagination);
+        });
+    }
+  };
+
+  const handleApprove = async (request) => {
+    setActionLoading(true);
+    try {
+      await dispatch(approveTaskRequest(request.id)).unwrap();
+      showToast({ type: "success", title: "Request approved", message: "The task request was approved." });
+      refreshRequests();
+    } catch (error) {
+      showToast({
+        type: "error",
+        title: "Unable to approve request",
+        message: typeof error === "string" ? error : "Failed to approve request.",
+      });
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleReject = async () => {
+    if (!rejectTarget || !rejectReason.trim()) {
+      showToast({ type: "error", title: "Reason required", message: "Enter a rejection reason." });
+      return;
+    }
+    setActionLoading(true);
+    try {
+      await dispatch(rejectTaskRequest({
+        id: rejectTarget.id,
+        reason: rejectReason.trim(),
+        confirm_overlap: confirmOverlap,
+      })).unwrap();
+      showToast({ type: "success", title: "Request rejected", message: "The task request was rejected." });
+      setRejectTarget(null);
+      setRejectReason("");
+      setConfirmOverlap(false);
+      refreshRequests();
+    } catch (error) {
+      showToast({
+        type: "error",
+        title: "Unable to reject request",
+        message: typeof error === "string" ? error : "Failed to reject request.",
+      });
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleSubmitRequest = async (event) => {
+    event.preventDefault();
+    if (!requestDialog?.from_date || !requestDialog?.to_date || !requestDialog?.reason?.trim()) {
+      showToast({ type: "error", title: "Incomplete request", message: "Complete all request fields." });
+      return;
+    }
+    setActionLoading(true);
+    try {
+      const payload = {
+        from_date: requestDialog.from_date,
+        to_date: requestDialog.to_date,
+        reason: requestDialog.reason.trim(),
+      };
+      if (requestDialog.id) {
+        await dispatch(updateTaskRequest({ id: requestDialog.id, requestData: payload })).unwrap();
+        showToast({ type: "success", title: "Request updated", message: "The task request was updated." });
+      } else {
+        await dispatch(submitTaskRequest(payload)).unwrap();
+        showToast({ type: "success", title: "Request submitted", message: "The task request was submitted." });
+      }
+      setRequestDialog(null);
+      setScope("my");
+      refreshRequests();
+    } catch (error) {
+      showToast({
+        type: "error",
+        title: "Unable to save request",
+        message: typeof error === "string" ? error : "Failed to save request.",
+      });
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleWithdraw = async (request) => {
+    setActionLoading(true);
+    try {
+      await dispatch(withdrawTaskRequest(request.id)).unwrap();
+      showToast({ type: "success", title: "Request withdrawn", message: "The task request was withdrawn." });
+      refreshRequests();
+    } catch (error) {
+      showToast({
+        type: "error",
+        title: "Unable to withdraw request",
+        message: typeof error === "string" ? error : "Failed to withdraw request.",
+      });
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const columns = [
       {
         field: "serialNumber",
         headerName: "Sr.no",
@@ -277,10 +425,79 @@ export default function TaskRequests() {
         headerName: "Approved/Rejected On",
         render: displayDateTime,
       },
-      { field: "action", headerName: "Action", render: () => "—" },
-    ],
-    [],
-  );
+      {
+        field: "action",
+        headerName: "Action",
+        align: "center",
+        render: (_, request) => {
+          const pending =
+            String(request.status ?? "").toLowerCase() === "0" ||
+            String(request.status ?? "").toLowerCase() === "pending";
+          if (scope === "all") {
+            if (!pending) return "—";
+            return (
+              <div className="flex items-center justify-center gap-1.5">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => handleApprove(request)}
+                  disabled={actionLoading}
+                  aria-label="Approve request"
+                  title="Approve"
+                  className="text-emerald-700"
+                >
+                  <Check size={15} />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => {
+                    setRejectTarget(request);
+                    setRejectReason("");
+                  }}
+                  disabled={actionLoading}
+                  aria-label="Reject request"
+                  title="Reject"
+                  className="text-danger"
+                >
+                  <X size={15} />
+                </Button>
+              </div>
+            );
+          }
+          if (!pending) return "—";
+          return (
+            <div className="flex items-center justify-center gap-1.5">
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => setRequestDialog({
+                  id: request.id,
+                  from_date: request.fromDate ? String(request.fromDate).slice(0, 10) : "",
+                  to_date: request.toDate ? String(request.toDate).slice(0, 10) : "",
+                  reason: request.reason === "—" ? "" : request.reason,
+                })}
+                aria-label="Edit request"
+                title="Edit"
+                className="text-brand-teal"
+              >
+                <Edit2 size={15} />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => setRejectTarget({ ...request, withdraw: true })}
+                aria-label="Withdraw request"
+                title="Withdraw"
+                className="text-danger"
+              >
+                <Trash2 size={15} />
+              </Button>
+            </div>
+          );
+        },
+      },
+  ];
 
   const changeFilter = (setter) => (value) => {
     setter(value);
@@ -297,16 +514,40 @@ export default function TaskRequests() {
         <span className="text-brand-teal">Task Requests</span>
       </div>
 
-      <header className="mb-6">
-        <h1 className="flex items-center gap-3 text-2xl font-semibold tracking-tight text-brand-navy sm:text-3xl">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-teal-soft text-brand-teal">
-            <Inbox size={23} />
-          </span>
-          Task Requests
-        </h1>
-        <p className="mt-2 text-sm text-neutral-500">
-          Review task requests submitted by employees.
-        </p>
+      <header className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <h1 className="flex items-center gap-3 text-2xl font-semibold tracking-tight text-brand-navy sm:text-3xl">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-teal-soft text-brand-teal">
+              <Inbox size={23} />
+            </span>
+            Task Requests
+          </h1>
+          <p className="mt-2 text-sm text-neutral-500">
+            Submit, review and manage past-date task access requests.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <div className="flex rounded-xl border border-border-default bg-white p-1">
+            <button
+              type="button"
+              onClick={() => setScope("all")}
+              className={`rounded-lg px-3 py-2 text-sm font-medium ${scope === "all" ? "bg-brand-teal-soft text-brand-teal" : "text-neutral-500"}`}
+            >
+              All Requests
+            </button>
+            <button
+              type="button"
+              onClick={() => setScope("my")}
+              className={`rounded-lg px-3 py-2 text-sm font-medium ${scope === "my" ? "bg-brand-teal-soft text-brand-teal" : "text-neutral-500"}`}
+            >
+              My Requests
+            </button>
+          </div>
+          <Button onClick={() => setRequestDialog({ id: null, from_date: "", to_date: "", reason: "" })}>
+            <Plus size={16} />
+            Submit Request
+          </Button>
+        </div>
       </header>
 
       <section className="overflow-hidden rounded-2xl border border-border-default/80 bg-white p-4 shadow-sm sm:p-5">
@@ -388,16 +629,89 @@ export default function TaskRequests() {
           columns={columns}
           rows={rows}
           rowKey="id"
-          loading={taskRequestsLoading}
+          loading={scope === "all" ? taskRequestsLoading : ownLoading}
           minWidth={1200}
           pagination={{
-            page: taskRequestsPagination.page,
-            perPage: taskRequestsPagination.perPage,
-            total: taskRequestsPagination.total,
+            page: scope === "all" ? taskRequestsPagination.page : ownPagination.page,
+            perPage: scope === "all" ? taskRequestsPagination.perPage : ownPagination.perPage,
+            total: scope === "all" ? taskRequestsPagination.total : ownPagination.total,
             onPageChange: setPage,
           }}
         />
       </section>
+
+      {requestDialog && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-navy-dark/50 px-4 py-6 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !actionLoading) setRequestDialog(null);
+          }}
+        >
+          <form onSubmit={handleSubmitRequest} className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between bg-brand-navy px-5 py-4 text-white">
+              <div>
+                <h2 className="text-lg font-semibold">{requestDialog.id ? "Edit Task Request" : "Submit Task Request"}</h2>
+                <p className="mt-0.5 text-xs text-white/70">Request permission for past-date task logging</p>
+              </div>
+              <button type="button" onClick={() => setRequestDialog(null)} disabled={actionLoading} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-white/80 hover:bg-white/10">
+                <X size={20} />
+              </button>
+            </div>
+            <div className="grid gap-4 p-5 sm:p-6">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label className="text-sm font-medium text-text-secondary">
+                  From date
+                  <input type="date" value={requestDialog.from_date} onChange={(event) => setRequestDialog((current) => ({ ...current, from_date: event.target.value }))} className={`${inputClass} mt-2`} />
+                </label>
+                <label className="text-sm font-medium text-text-secondary">
+                  To date
+                  <input type="date" min={requestDialog.from_date || undefined} value={requestDialog.to_date} onChange={(event) => setRequestDialog((current) => ({ ...current, to_date: event.target.value }))} className={`${inputClass} mt-2`} />
+                </label>
+              </div>
+              <label className="text-sm font-medium text-text-secondary">
+                Reason
+                <textarea rows={5} maxLength={500} value={requestDialog.reason} onChange={(event) => setRequestDialog((current) => ({ ...current, reason: event.target.value }))} placeholder="Explain why past-date access is required" className={`${inputClass} mt-2 h-auto resize-y py-2.5`} />
+              </label>
+            </div>
+            <div className="flex justify-end gap-3 border-t border-border-default px-5 py-4">
+              <Button variant="outline" onClick={() => setRequestDialog(null)} disabled={actionLoading}>Cancel</Button>
+              <Button type="submit" disabled={actionLoading}>{requestDialog.id ? "Update Request" : "Submit Request"}</Button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {rejectTarget && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-navy-dark/50 px-4 backdrop-blur-sm" role="dialog" aria-modal="true">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <h2 className="text-lg font-semibold text-brand-navy">{rejectTarget.withdraw ? "Withdraw task request?" : "Reject task request?"}</h2>
+            {rejectTarget.withdraw ? (
+              <p className="mt-2 text-sm text-neutral-500">This pending request will be withdrawn.</p>
+            ) : (
+              <div className="mt-4">
+                <label className="text-sm font-medium text-text-secondary">
+                  Rejection reason
+                  <textarea rows={4} maxLength={255} value={rejectReason} onChange={(event) => setRejectReason(event.target.value)} className={`${inputClass} mt-2 h-auto py-2.5`} />
+                </label>
+                <label className="mt-3 flex items-center gap-2 text-sm text-neutral-600">
+                  <input type="checkbox" checked={confirmOverlap} onChange={(event) => setConfirmOverlap(event.target.checked)} />
+                  Confirm overlap with existing tasks
+                </label>
+              </div>
+            )}
+            <div className="mt-6 flex justify-end gap-3">
+              <Button variant="outline" onClick={() => setRejectTarget(null)} disabled={actionLoading}>Cancel</Button>
+              {rejectTarget.withdraw ? (
+                <Button variant="destructive" onClick={() => handleWithdraw(rejectTarget)} disabled={actionLoading}>Withdraw</Button>
+              ) : (
+                <Button variant="destructive" onClick={handleReject} disabled={actionLoading || !rejectReason.trim()}>Reject</Button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
