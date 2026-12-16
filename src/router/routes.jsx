@@ -57,6 +57,10 @@ import ForgotPassword from "../pages/ForgotPassword";
 import PlaceholderPage from "../pages/PlaceholderPage";
 import Announcements from "../pages/Announcements";
 import Celebrations from "../pages/Celebrations";
+import CompanyHolidays from "../pages/CompanyHolidays";
+import PolicyDocuments from "../pages/PolicyDocuments";
+import CodingStandards from "../pages/CodingStandards";
+import EmployeeOfMonth from "../pages/EmployeeOfMonth";
 import DeviceListing from "../pages/DeviceListing";
 import DeviceLogsListing from "../pages/DeviceLogsListing";
 
@@ -307,12 +311,28 @@ export const router = createBrowserRouter([
         element: <Settings />,
       },
       {
+        path: "settings/eom",
+        element: <EmployeeOfMonth />,
+      },
+      {
         path: "settings/announcements",
         element: <Announcements />,
       },
       {
         path: "settings/celebrations",
         element: <Celebrations />,
+      },
+      {
+        path: "settings/holidays",
+        element: <CompanyHolidays />,
+      },
+      {
+        path: "settings/policy-documents",
+        element: <PolicyDocuments />,
+      },
+      {
+        path: "settings/coding-standards",
+        element: <CodingStandards />,
       },
       {
         path: "*",
