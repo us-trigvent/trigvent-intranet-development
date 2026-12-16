@@ -48,6 +48,7 @@ import AddPayment from "../pages/AddPayment";
 import TraineeListing from "../pages/TraineeListing";
 import TrainingPaymentLogs from "../pages/TrainingPaymentLogs";
 import AddInterview from "../pages/AddInterview";
+import InterviewListing from "../pages/InterviewListing";
 import AddDevice from "../pages/AddDevice";
 import ManageRoles from "../pages/ManageRoles";
 import Profile from "../pages/Profile";
@@ -268,6 +269,14 @@ export const router = createBrowserRouter([
       {
         path: "recruitment/add-interview",
         element: <AddInterview />,
+      },
+      {
+        path: "recruitment/interview/:interviewId/edit",
+        element: <AddInterview />,
+      },
+      {
+        path: "recruitment/recruitment-listing",
+        element: <InterviewListing />,
       },
       {
         path: "it/add-device",

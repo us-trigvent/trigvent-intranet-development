@@ -13,6 +13,7 @@ import compOffReducer from "./slices/compOffSlice";
 import taskReducer from "./slices/taskSlice";
 import loanReducer from "./slices/loanSlice";
 import attendanceReducer from "./slices/attendanceSlice";
+import interviewReducer from "./slices/interviewSlice";
 export const store = configureStore({
     reducer: {
         auth: authReducer,
@@ -29,5 +30,6 @@ export const store = configureStore({
         tasks: taskReducer,
         loans: loanReducer,
         attendance: attendanceReducer,
+        interviews: interviewReducer,
     }
 })
