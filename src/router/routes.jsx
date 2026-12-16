@@ -45,6 +45,8 @@ import PaySlipsSetting from "../pages/PaySlipsSetting";
 import PaySlips from "../pages/PaySlips";
 import AddTrainee from "../pages/AddTrainee";
 import AddPayment from "../pages/AddPayment";
+import TraineeListing from "../pages/TraineeListing";
+import TrainingPaymentLogs from "../pages/TrainingPaymentLogs";
 import AddInterview from "../pages/AddInterview";
 import AddDevice from "../pages/AddDevice";
 import ManageRoles from "../pages/ManageRoles";
@@ -244,8 +246,24 @@ export const router = createBrowserRouter([
         element: <AddTrainee />,
       },
       {
+        path: "trainee/edit/:traineeId",
+        element: <AddTrainee />,
+      },
+      {
+        path: "trainee/trainee-listing",
+        element: <TraineeListing />,
+      },
+      {
         path: "trainee/add-payment",
         element: <AddPayment />,
+      },
+      {
+        path: "trainee/payment/:paymentId/edit",
+        element: <AddPayment />,
+      },
+      {
+        path: "trainee/payment-logs",
+        element: <TrainingPaymentLogs />,
       },
       {
         path: "recruitment/add-interview",

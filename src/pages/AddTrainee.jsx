@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useDispatch } from "react-redux";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -6,12 +8,20 @@ import {
   GraduationCap,
   IdCard,
   MoreHorizontal,
-  Plus,
   Save,
   UserRoundPlus,
 } from "lucide-react";
 
 import FormSection from "../components/employee-form/FormSection";
+import { useToast } from "../components/ToastProvider";
+import {
+  createTrainee,
+  fetchBatchTimes,
+  fetchCourses,
+  fetchTraineeById,
+  fetchTrainers,
+  updateTrainee,
+} from "../redux/actions/trainingActions";
 
 function FormField({ label, required, error, children }) {
   return (
@@ -54,6 +64,12 @@ const initialForm = {
   batch: "",
   trainer: "",
   notes: "",
+};
+
+const dobMaxDate = () => {
+  const date = new Date();
+  date.setFullYear(date.getFullYear() - 15);
+  return date.toISOString().slice(0, 10);
 };
 
 function StepNavigation({ activeStep, onStepClick }) {
@@ -102,10 +118,105 @@ function StepNavigation({ activeStep, onStepClick }) {
 }
 
 export default function AddTrainee() {
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const { traineeId } = useParams();
+  const { showToast } = useToast();
   const [activeStep, setActiveStep] = useState(0);
   const [form, setForm] = useState(initialForm);
   const [errors, setErrors] = useState({});
   const [feedback, setFeedback] = useState("");
+  const [trainers, setTrainers] = useState([]);
+  const [courses, setCourses] = useState([]);
+  const [batchTimes, setBatchTimes] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const readLookupRows = (payload, names) => {
+    const list = names.map((name) => payload?.data?.[name]).find(Array.isArray);
+    if (Array.isArray(payload?.data)) return payload.data;
+    if (Array.isArray(payload)) return payload;
+    return list || [];
+  };
+
+  useEffect(() => {
+    const lookups = [
+      [fetchTrainers(), setTrainers, ["trainers", "data", "records"]],
+      [fetchCourses(), setCourses, ["courses", "data", "records"]],
+      [fetchBatchTimes(), setBatchTimes, ["batch_times", "batchTimes", "data", "records"]],
+    ];
+    lookups.forEach(([action, setter, keys]) => {
+      dispatch(action)
+        .unwrap()
+        .then((response) => setter(readLookupRows(response, keys)))
+        .catch((error) => {
+          showToast({
+            type: "error",
+            title: "Unable to load training options",
+            message: typeof error === "string" ? error : "Failed to load training options.",
+          });
+        });
+    });
+
+    if (traineeId) {
+      queueMicrotask(() => setLoading(true));
+      dispatch(fetchTraineeById(traineeId))
+        .unwrap()
+        .then((response) => {
+          const trainee = response?.data?.trainee || response?.data?.data || response?.data || response;
+          setForm({
+            firstName: trainee.first_name || "",
+            lastName: trainee.last_name || "",
+            fatherName: trainee.father_name || "",
+            email: trainee.email || "",
+            mobile: trainee.mobile_number || "",
+            emergencyNumber: trainee.emergency_number || "",
+            address: trainee.address || "",
+            dob: String(trainee.dob || "").slice(0, 10),
+            studies: trainee.education || trainee.studies || "",
+            gender: trainee.gender || "Male",
+            duration: String(trainee.duration || ""),
+            course: String(trainee.course_id ?? trainee.course?.id ?? ""),
+            trainingMode: trainee.training_mode || "",
+            fee: String(trainee.fee ?? ""),
+            joiningDate: String(trainee.joining_date || "").slice(0, 10),
+            batch: trainee.batch_timing || "",
+            trainer: String(trainee.trainer_id ?? trainee.trainer?.id ?? ""),
+            notes: trainee.notes || "",
+          });
+        })
+        .catch((error) => {
+          showToast({
+            type: "error",
+            title: "Unable to load trainee",
+            message: typeof error === "string" ? error : "Failed to load trainee details.",
+          });
+        })
+        .finally(() => setLoading(false));
+    }
+  }, [dispatch, showToast, traineeId]);
+
+  const courseOptions = useMemo(
+    () => courses.map((course) => ({
+      id: String(course.id ?? course.course_id),
+      name: course.name || course.course_name || course.title || "Unnamed course",
+    })).filter((course) => course.id && course.id !== "undefined"),
+    [courses],
+  );
+  const trainerOptions = useMemo(
+    () => trainers.map((trainer) => ({
+      id: String(trainer.id ?? trainer.user_id ?? trainer.trainer_id),
+      name: trainer.name || trainer.full_name || trainer.employee_name || "Unnamed trainer",
+    })).filter((trainer) => trainer.id && trainer.id !== "undefined"),
+    [trainers],
+  );
+  const batchOptions = useMemo(
+    () => batchTimes.map((batch) => {
+      if (typeof batch === "string") return batch;
+      return batch.batch_timing || batch.batch_time || batch.name || batch.time || "";
+    }).filter(Boolean),
+    [batchTimes],
+  );
 
   const requiredFields = {
     0: [
@@ -142,6 +253,18 @@ export default function AddTrainee() {
     if (step === 0 && form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
       nextErrors.email = "Enter a valid email address.";
     }
+    if (step === 0 && form.dob && form.dob > dobMaxDate()) {
+      nextErrors.dob = "Trainees must be at least 15 years old.";
+    }
+    if (step === 0 && form.mobile && !/^\+?[0-9\s()-]{10,20}$/.test(form.mobile)) {
+      nextErrors.mobile = "Enter a valid mobile number.";
+    }
+    if (step === 0 && form.emergencyNumber && !/^\+?[0-9\s()-]{10,20}$/.test(form.emergencyNumber)) {
+      nextErrors.emergencyNumber = "Enter a valid emergency number.";
+    }
+    if (step === 1 && form.fee && !/^\d{1,8}(?:\.\d{1,2})?$/.test(form.fee)) {
+      nextErrors.fee = "Enter a fee with up to 8 digits and 2 decimal places.";
+    }
     return nextErrors;
   };
 
@@ -156,15 +279,56 @@ export default function AddTrainee() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const allErrors = {};
     [0, 1, 2].forEach((step) => {
       Object.assign(allErrors, validateStep(step));
     });
     setErrors(allErrors);
-    if (Object.keys(allErrors).length === 0) {
-      setFeedback("Trainee details saved successfully.");
+    if (Object.keys(allErrors).length) return;
+
+    const payload = {
+      first_name: form.firstName.trim(),
+      last_name: form.lastName.trim(),
+      father_name: form.fatherName.trim(),
+      email: form.email.trim(),
+      mobile_number: form.mobile.trim(),
+      emergency_number: form.emergencyNumber.trim(),
+      dob: form.dob,
+      gender: form.gender,
+      duration: String(form.duration),
+      course_id: Number(form.course),
+      trainer_id: Number(form.trainer),
+      fee: form.fee,
+      joining_date: form.joiningDate,
+      batch_timing: form.batch,
+      training_mode: form.trainingMode,
+      address: form.address.trim(),
+      education: form.studies.trim(),
+      notes: form.notes.trim(),
+    };
+
+    setSaving(true);
+    try {
+      const action = traineeId
+        ? updateTrainee({ id: traineeId, data: payload })
+        : createTrainee(payload);
+      const response = await dispatch(action).unwrap();
+      showToast({
+        type: "success",
+        title: traineeId ? "Trainee updated" : "Trainee created",
+        message: response?.message || "Trainee saved successfully.",
+      });
+      navigate("/trainee/trainee-listing");
+    } catch (error) {
+      showToast({
+        type: "error",
+        title: traineeId ? "Unable to update trainee" : "Unable to create trainee",
+        message: typeof error === "string" ? error : "Failed to save trainee details.",
+      });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -176,13 +340,13 @@ export default function AddTrainee() {
           <span className="text-neutral-300">/</span>
           <span>Training</span>
           <span className="text-neutral-300">/</span>
-          <span className="text-brand-teal">Add Trainee</span>
+          <span className="text-brand-teal">{traineeId ? "Edit Trainee" : "Add Trainee"}</span>
         </div>
         <h1 className="flex items-center gap-3 text-2xl font-semibold tracking-tight text-brand-navy sm:text-3xl">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-teal-soft text-brand-teal">
             <UserRoundPlus size={23} />
           </span>
-          Add Trainee
+          {traineeId ? "Edit Trainee" : "Add Trainee"}
         </h1>
         <p className="mt-2 text-sm text-neutral-500">
           Enter the trainee's personal, course and enrollment details.
@@ -218,15 +382,10 @@ export default function AddTrainee() {
               </FormField>
             </div>
             <FormField label="D.O.B." required error={errors.dob}>
-              <input {...field("dob")} type="date" />
+              <input {...field("dob")} type="date" max={dobMaxDate()} />
             </FormField>
             <FormField label="Add Studies">
-              <div className="flex gap-2">
-                <input {...field("studies")} placeholder="Type here..." />
-                <button type="button" className="flex h-10.5 w-10.5 shrink-0 items-center justify-center rounded-xl bg-brand-teal-soft text-brand-teal" aria-label="Add study">
-                  <Plus size={19} />
-                </button>
-              </div>
+              <input {...field("studies")} placeholder="Enter education details" />
             </FormField>
             <div className="xl:col-span-3">
               <fieldset>
@@ -249,19 +408,19 @@ export default function AddTrainee() {
             <FormField label="Duration" required error={errors.duration}>
               <select {...field("duration")}>
                 <option value="">Select Duration</option>
-                <option value="1 Month">1 Month</option>
-                <option value="3 Months">3 Months</option>
-                <option value="6 Months">6 Months</option>
-                <option value="12 Months">12 Months</option>
+                  {[1, 2, 3, 4, 5].map((months) => (
+                    <option key={months} value={String(months)}>
+                      {months} {months === 1 ? "Month" : "Months"}
+                    </option>
+                  ))}
               </select>
             </FormField>
             <FormField label="Course" required error={errors.course}>
               <select {...field("course")}>
                 <option value="">Select Course</option>
-                <option value="Web Development">Web Development</option>
-                <option value="UI/UX Design">UI/UX Design</option>
-                <option value="Digital Marketing">Digital Marketing</option>
-                <option value="Data Analytics">Data Analytics</option>
+                {courseOptions.map((course) => (
+                  <option key={course.id} value={course.id}>{course.name}</option>
+                ))}
               </select>
             </FormField>
             <FormField label="Mode of Training" required error={errors.trainingMode}>
@@ -269,11 +428,10 @@ export default function AddTrainee() {
                 <option value="">Select Mode</option>
                 <option value="Online">Online</option>
                 <option value="Offline">Offline</option>
-                <option value="Hybrid">Hybrid</option>
               </select>
             </FormField>
             <FormField label="Fee" required error={errors.fee}>
-              <input {...field("fee")} type="number" min="0" placeholder="Enter fee" />
+              <input {...field("fee")} type="number" min="0" max="99999999.99" step="0.01" placeholder="Enter fee" />
             </FormField>
           </FormSection>
         )}
@@ -286,17 +444,17 @@ export default function AddTrainee() {
             <FormField label="Batch Timing" required error={errors.batch}>
               <select {...field("batch")}>
                 <option value="">Select Batch</option>
-                <option value="Morning">Morning</option>
-                <option value="Afternoon">Afternoon</option>
-                <option value="Evening">Evening</option>
+                {batchOptions.map((batch) => (
+                  <option key={batch} value={batch}>{batch}</option>
+                ))}
               </select>
             </FormField>
             <FormField label="Trainer" required error={errors.trainer}>
               <select {...field("trainer")}>
                 <option value="">Select Trainer</option>
-                <option value="Rahul Sharma">Rahul Sharma</option>
-                <option value="Priya Gupta">Priya Gupta</option>
-                <option value="Amit Kumar">Amit Kumar</option>
+                {trainerOptions.map((trainer) => (
+                  <option key={trainer.id} value={trainer.id}>{trainer.name}</option>
+                ))}
               </select>
             </FormField>
           </FormSection>
@@ -342,10 +500,11 @@ export default function AddTrainee() {
           ) : (
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-xl bg-brand-teal px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-brand-teal-dark"
+              disabled={saving || loading}
+              className="inline-flex items-center gap-2 rounded-xl bg-brand-teal px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-brand-teal-dark disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Save size={17} />
-              Save Trainee Details
+              {saving ? "Saving..." : traineeId ? "Update Trainee Details" : "Save Trainee Details"}
             </button>
           )}
         </div>
