@@ -42,6 +42,7 @@ import AddTask from "../pages/AddTask";
 import AddLoan from "../pages/AddLoan";
 import LoanListing from "../pages/LoanListing";
 import PaySlipsSetting from "../pages/PaySlipsSetting";
+import PaySlips from "../pages/PaySlips";
 import AddTrainee from "../pages/AddTrainee";
 import AddPayment from "../pages/AddPayment";
 import AddInterview from "../pages/AddInterview";
@@ -233,6 +234,10 @@ export const router = createBrowserRouter([
       {
         path: "financial/payslips-settings",
         element: <PaySlipsSetting />,
+      },
+      {
+        path: "financial/pay-slips",
+        element: <PaySlips />,
       },
       {
         path: "trainee/add-trainee",

@@ -17,6 +17,11 @@ export const loanValidationSchema = Yup.object({
       originalValue === "" ? undefined : value,
     )
     .typeError("Please enter a valid amount.")
+    .test(
+      "valid-loan-amount-format",
+      "Amount must have up to 8 whole digits and 2 decimal places.",
+      (value) => value === undefined || /^\d{1,8}(?:\.\d{1,2})?$/.test(String(value)),
+    )
     .moreThan(0, "Amount must be greater than zero.")
     .required("Please enter a loan amount."),
   remarks: Yup.string().trim().nullable(),
