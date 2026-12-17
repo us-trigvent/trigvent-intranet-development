@@ -54,6 +54,60 @@ export const fetchAttendanceRecords = createAsyncThunk(
   }
 );
 
+export const fetchAttendanceView = createAsyncThunk(
+  "attendance/fetchView",
+  async ({ scope = "management", params = {} } = {}, { rejectWithValue }) => {
+    try {
+      const path = scope === "own" ? "/my-attendance" : "/attendance";
+      const response = await axiosInstance.get(path, { params });
+      const payload = response.data;
+
+      if (payload?.success === false) {
+        return rejectWithValue(
+          payload.message || "Unable to load attendance records."
+        );
+      }
+
+      const records = [
+        payload?.data?.data,
+        payload?.data?.attendance,
+        payload?.data?.attendances,
+        payload?.data?.records,
+        payload?.data,
+        payload?.attendance,
+        payload?.attendances,
+        payload?.records,
+      ].find(Array.isArray);
+
+      if (!records) {
+        return rejectWithValue(
+          "The attendance API returned an invalid records response."
+        );
+      }
+
+      const metadata =
+        payload?.meta ||
+        payload?.pagination ||
+        payload?.data?.meta ||
+        payload?.data?.pagination ||
+        {};
+
+      return {
+        records,
+        pagination: {
+          page: Number(metadata.current_page ?? metadata.page ?? params.page ?? 1),
+          perPage: Number(
+            metadata.per_page ?? metadata.perPage ?? params.per_page ?? 100
+          ),
+          total: Number(metadata.total ?? metadata.total_count ?? records.length),
+        },
+      };
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  }
+);
+
 export const submitAttendance = createAsyncThunk(
   "attendance/submit",
   async ({ date, records }, { rejectWithValue }) => {

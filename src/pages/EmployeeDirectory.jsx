@@ -116,7 +116,7 @@ const normalizeEmployee = (item = {}) => ({
   name: field(item, ["name", "full_name", "employee_name"]) || "Unknown employee",
   email: field(item, ["email", "company_email"]) || "",
   phone: field(item, ["phone", "phone_number", "mobile", "contact_number"]) || "",
-  avatar: field(item, ["avatar", "profile_photo", "profile_photo_url", "image"]) || "",
+  avatar: field(item, ["avatar", "avatar_url", "profile_photo", "profile_photo_url", "image"]) || "",
   department: relationName(field(item, ["department", "department_details"])),
   designation: relationName(field(item, ["designation", "designation_details"])),
 });

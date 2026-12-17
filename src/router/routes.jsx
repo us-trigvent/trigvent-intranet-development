@@ -64,6 +64,7 @@ import EmployeeOfMonth from "../pages/EmployeeOfMonth";
 import DeviceListing from "../pages/DeviceListing";
 import DeviceLogsListing from "../pages/DeviceLogsListing";
 import FeedbackListing from "../pages/FeedbackListing";
+import AttendanceView from "../pages/AttendanceView";
 
 export const router = createBrowserRouter([
   {
@@ -165,6 +166,10 @@ export const router = createBrowserRouter([
       {
         path: "attendance",
         element: <Attendance />,
+      },
+      {
+        path: "attendance/view",
+        element: <AttendanceView />,
       },
       {
         path: "attendance/add",
