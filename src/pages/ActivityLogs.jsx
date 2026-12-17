@@ -6,16 +6,21 @@ import { Activity, Filter, RotateCcw } from "lucide-react";
 import Button from "../components/common/Button";
 import DataTable from "../components/common/DataTable";
 import { fetchActivityLogs } from "../redux/actions/activityLogActions";
+import { fetchEmployees } from "../redux/actions/employeeActions";
+import { formatDateTime } from "../utils/dateUtils";
 
-const filterFields = [
-  { name: "type", label: "Type", placeholder: "e.g. login" },
-  {
-    name: "activity_type",
-    label: "Activity type",
-    placeholder: "e.g. tasks",
-  },
-  { name: "employee", label: "Employee ID", placeholder: "Employee ID" },
-  { name: "user_id", label: "User ID", placeholder: "User ID" },
+const activityTypeOptions = [
+  { value: "attendance", label: "Attendance" },
+  { value: "blacklist", label: "Blacklist" },
+  { value: "celebrations", label: "Celebrations" },
+  { value: "coding_standards", label: "Coding standard" },
+  { value: "devices", label: "Device" },
+  { value: "employees", label: "Employee" },
+  { value: "leaves", label: "Leave" },
+  { value: "login", label: "Login" },
+  { value: "logout", label: "Logout" },
+  { value: "projects", label: "Project" },
+  { value: "tasks", label: "Task" },
 ];
 
 const readPositiveInteger = (value, fallback) => {
@@ -55,21 +60,49 @@ const getDescription = (log) => {
   return String(value);
 };
 
-const formatDateTime = (value) => {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
-};
-
-function ActivityLogFilters({ initialValues, onApply, onReset }) {
+function ActivityLogFilters({
+  initialValues,
+  employeeOptions,
+  employeesLoading,
+  employeesError,
+  onApply,
+  onReset,
+}) {
   const [values, setValues] = useState(initialValues);
+  const [validationError, setValidationError] = useState("");
 
   const updateValue = (name, value) => {
-    setValues((current) => ({ ...current, [name]: value }));
+    setValues((current) => ({
+      ...current,
+      [name]: value,
+      ...(name === "filter" && value !== "5" ? { from: "", to: "" } : {}),
+    }));
+    setValidationError("");
   };
 
   const handleSubmit = (event) => {
     event.preventDefault();
+    if (values.filter === "5") {
+      if (!values.from || !values.to) {
+        setValidationError("Select both a start and end date.");
+        return;
+      }
+      if (values.to < values.from) {
+        setValidationError("The end date must be on or after the start date.");
+        return;
+      }
+
+      const rangeDays =
+        (Date.parse(`${values.to}T00:00:00Z`) -
+          Date.parse(`${values.from}T00:00:00Z`)) /
+        86400000;
+      if (rangeDays > 90) {
+        setValidationError("The date range cannot exceed 90 days.");
+        return;
+      }
+    }
+
+    setValidationError("");
     onApply(values);
   };
 
@@ -82,40 +115,95 @@ function ActivityLogFilters({ initialValues, onApply, onReset }) {
         <Filter size={17} className="text-brand-teal" />
         Filter activity
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {filterFields.map(({ name, label, placeholder }) => (
-          <label
-            key={name}
-            className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-neutral-600"
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-neutral-600">
+          Type
+          <select
+            value={values.type || ""}
+            onChange={(event) => updateValue("type", event.target.value)}
+            className="min-w-0 rounded-xl border border-border-default bg-white px-3.5 py-2.5 text-sm font-normal text-text-secondary outline-none transition focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/10"
           >
-            {label}
-            <input
-              value={values[name] || ""}
-              onChange={(event) => updateValue(name, event.target.value)}
-              placeholder={placeholder}
-              className="min-w-0 rounded-xl border border-border-default bg-white px-3.5 py-2.5 text-sm font-normal text-text-secondary outline-none transition focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/10"
-            />
-          </label>
-        ))}
-        <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-neutral-600">
-          From date/time
-          <input
-            type="datetime-local"
-            value={values.from_date || ""}
-            onChange={(event) => updateValue("from_date", event.target.value)}
-            className="min-w-0 rounded-xl border border-border-default bg-white px-3.5 py-2.5 text-sm font-normal text-text-secondary outline-none transition focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/10"
-          />
+            <option value="">All Type</option>
+            {activityTypeOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         </label>
         <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-neutral-600">
-          To date/time
-          <input
-            type="datetime-local"
-            value={values.to_date || ""}
-            onChange={(event) => updateValue("to_date", event.target.value)}
-            className="min-w-0 rounded-xl border border-border-default bg-white px-3.5 py-2.5 text-sm font-normal text-text-secondary outline-none transition focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/10"
-          />
+          Employee
+          <select
+            value={values.employee || ""}
+            onChange={(event) => updateValue("employee", event.target.value)}
+            disabled={employeesLoading}
+            className="min-w-0 rounded-xl border border-border-default bg-white px-3.5 py-2.5 text-sm font-normal text-text-secondary outline-none transition focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/10 disabled:cursor-not-allowed disabled:bg-surface-muted"
+          >
+            <option value="">
+              {employeesLoading ? "Loading employees..." : "All employees"}
+            </option>
+            {values.employee &&
+              !employeeOptions.some(
+                (employee) => employee.id === values.employee
+              ) && (
+                <option value={values.employee}>
+                  Employee {values.employee}
+                </option>
+              )}
+            {employeeOptions.map((employee) => (
+              <option key={employee.id} value={employee.id}>
+                {employee.name}
+              </option>
+            ))}
+          </select>
+          {employeesError && (
+            <span className="text-xs font-normal text-danger" role="alert">
+              {employeesError}
+            </span>
+          )}
         </label>
+        <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-neutral-600">
+          Period
+          <select
+            value={values.filter || "1"}
+            onChange={(event) => updateValue("filter", event.target.value)}
+            className="min-w-0 rounded-xl border border-border-default bg-white px-3.5 py-2.5 text-sm font-normal text-text-secondary outline-none transition focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/10"
+          >
+            <option value="1">Today</option>
+            <option value="2">Yesterday</option>
+            <option value="3">This Month</option>
+            <option value="4">Last Month</option>
+            <option value="5">Custom Date</option>
+          </select>
+        </label>
+        {values.filter === "5" && (
+          <>
+            <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-neutral-600">
+              From date
+              <input
+                type="date"
+                value={values.from || ""}
+                onChange={(event) => updateValue("from", event.target.value)}
+                className="min-w-0 rounded-xl border border-border-default bg-white px-3.5 py-2.5 text-sm font-normal text-text-secondary outline-none transition focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/10"
+              />
+            </label>
+            <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-neutral-600">
+              To date
+              <input
+                type="date"
+                value={values.to || ""}
+                onChange={(event) => updateValue("to", event.target.value)}
+                className="min-w-0 rounded-xl border border-border-default bg-white px-3.5 py-2.5 text-sm font-normal text-text-secondary outline-none transition focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/10"
+              />
+            </label>
+          </>
+        )}
       </div>
+      {validationError && (
+        <p className="mt-3 text-sm text-danger" role="alert">
+          {validationError}
+        </p>
+      )}
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <Button type="button" variant="outline" onClick={onReset}>
           <RotateCcw size={15} />
@@ -135,18 +223,48 @@ export default function ActivityLogs() {
   const { records, pagination, loading, error } = useSelector(
     (state) => state.activityLogs
   );
+  const {
+    records: employeeRecords,
+    loading: employeesLoading,
+    error: employeesError,
+  } = useSelector((state) => state.employees);
+
+  useEffect(() => {
+    dispatch(fetchEmployees({ page: 1, per_page: 100 }));
+  }, [dispatch]);
+
+  const employeeOptions = useMemo(
+    () =>
+      employeeRecords
+        .map((employee) => {
+          const id = employee.id ?? employee.user_id ?? employee.employee_id;
+          const name =
+            employee.name ||
+            employee.full_name ||
+            employee.employee_name ||
+            [employee.first_name, employee.last_name].filter(Boolean).join(" ");
+          return id == null || !name
+            ? null
+            : { id: String(id), name: String(name) };
+        })
+        .filter(Boolean)
+        .sort((left, right) => left.name.localeCompare(right.name)),
+    [employeeRecords]
+  );
 
   const page = readPositiveInteger(searchParams.get("page"), 1);
   const perPage = readPositiveInteger(searchParams.get("per_page"), 25);
   const sort = searchParams.get("sort") || "created_at";
   const order = searchParams.get("order") === "asc" ? "asc" : "desc";
+  const filter = searchParams.get("filter") || "1";
   const appliedFilters = useMemo(
-    () =>
-      Object.fromEntries(
-        [...filterFields.map(({ name }) => name), "from_date", "to_date"].map(
-          (key) => [key, searchParams.get(key) || ""]
-        )
-      ),
+    () => ({
+      type: searchParams.get("type") || "",
+      employee: searchParams.get("employee") || "",
+      filter: searchParams.get("filter") || "1",
+      from: searchParams.get("from") || "",
+      to: searchParams.get("to") || "",
+    }),
     [searchParams]
   );
 
@@ -155,10 +273,14 @@ export default function ActivityLogs() {
     per_page: perPage,
     sort,
     order,
-    ...Object.fromEntries(
-      Object.entries(appliedFilters).filter(([, value]) => value)
-    ),
-  }), [appliedFilters, order, page, perPage, sort]);
+    filter,
+    ...(appliedFilters.type ? { type: appliedFilters.type } : {}),
+    ...(appliedFilters.employee ? { employee: appliedFilters.employee } : {}),
+    ...(filter === "5" && appliedFilters.from
+      ? { from: appliedFilters.from }
+      : {}),
+    ...(filter === "5" && appliedFilters.to ? { to: appliedFilters.to } : {}),
+  }), [appliedFilters, filter, order, page, perPage, sort]);
 
   useEffect(() => {
     dispatch(fetchActivityLogs(requestParams));
@@ -179,10 +301,14 @@ export default function ActivityLogs() {
   };
 
   const handleApplyFilters = (values) => {
-    const updates = { page: 1 };
-    Object.entries(values).forEach(([key, value]) => {
-      updates[key] = value.trim ? value.trim() : value;
-    });
+    const updates = {
+      page: 1,
+      type: values.type.trim(),
+      employee: values.employee.trim(),
+      filter: values.filter || "1",
+      from: values.filter === "5" ? values.from : "",
+      to: values.filter === "5" ? values.to : "",
+    };
     updateQueryParams(updates);
   };
 
@@ -190,6 +316,7 @@ export default function ActivityLogs() {
     setSearchParams({
       page: "1",
       per_page: String(perPage),
+      filter: "1",
       sort: "created_at",
       order: "desc",
     });
@@ -277,6 +404,9 @@ export default function ActivityLogs() {
       <ActivityLogFilters
         key={searchParams.toString()}
         initialValues={appliedFilters}
+        employeeOptions={employeeOptions}
+        employeesLoading={employeesLoading}
+        employeesError={employeesError}
         onApply={handleApplyFilters}
         onReset={handleResetFilters}
       />
