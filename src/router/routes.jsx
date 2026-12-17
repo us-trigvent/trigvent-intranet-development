@@ -63,6 +63,7 @@ import CodingStandards from "../pages/CodingStandards";
 import EmployeeOfMonth from "../pages/EmployeeOfMonth";
 import DeviceListing from "../pages/DeviceListing";
 import DeviceLogsListing from "../pages/DeviceLogsListing";
+import FeedbackListing from "../pages/FeedbackListing";
 
 export const router = createBrowserRouter([
   {
@@ -229,6 +230,10 @@ export const router = createBrowserRouter([
       {
         path: "tasks/add",
         element: <AddTask />,
+      },
+      {
+        path: "feedback/feedback-listing",
+        element: <FeedbackListing />,
       },
       {
         path: "financial/add-loan",
