@@ -6,6 +6,7 @@ import {
 
 import MainLayout from "../Layout/MainLayout";
 import ProtectedRoute from "../components/ProtectedRoute";
+import RoleAccessRoute from "../components/RoleAccessRoute";
 
 import Dashboard from "../pages/Dashboard";
 import EmployeeDirectory from "../pages/EmployeeDirectory";
@@ -79,7 +80,9 @@ export const router = createBrowserRouter([
     path: "/",
     element: (
       <ProtectedRoute>
-        <MainLayout />
+        <RoleAccessRoute>
+          <MainLayout />
+        </RoleAccessRoute>
       </ProtectedRoute>
     ),
     children: [

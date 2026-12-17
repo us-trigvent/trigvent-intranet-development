@@ -7,6 +7,7 @@ import { clearPasswordStatus } from "../redux/slices/authSlice";
 import trigventLogo from "../assets/trigvent-logo.png";
 import ChangePasswordDialog from "./ChangePasswordDialog";
 import { sidebarNavigations } from "../utils/sidebarnavigations";
+import { getVisibleNavigations } from "../utils/roleAccess";
 import {
   ChevronDown,
   ChevronUp,
@@ -24,6 +25,7 @@ export default function Sidebar() {
     user,
     loading: loggingOut,
   } = useSelector((state) => state.auth);
+  const visibleNavigations = getVisibleNavigations(sidebarNavigations, user);
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const userName = user?.name || "Priya Sharma";
@@ -34,7 +36,7 @@ export default function Sidebar() {
     .join("")
     .slice(0, 2)
     .toUpperCase();
-  const activeItem = sidebarNavigations
+  const activeItem = visibleNavigations
     .flatMap((item) => [item, ...(item.children || [])])
     .find((item) => item.path === location.pathname)?.title;
 
@@ -106,7 +108,7 @@ export default function Sidebar() {
         [scrollbar-thin]
         [scrollbar-color:#426080_transparent]">
           <ul className="space-y-1.5">
-            {sidebarNavigations.map((item) => {
+            {visibleNavigations.map((item) => {
               const Icon = item.icon;
 
               const isExpanded =
@@ -242,7 +244,7 @@ export default function Sidebar() {
                 {userName}
               </p>
 
-              <p className="text-xs text-neutral-300">
+              <p className="text-xs text-neutral-300 capitalize">
                 {userRole}
               </p>
             </div>
@@ -258,7 +260,7 @@ export default function Sidebar() {
 
       {logoutDialogOpen && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 px-4"
+          className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 px-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="logout-title"
