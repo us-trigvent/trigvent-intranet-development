@@ -6,7 +6,7 @@ import { Activity, Filter, RotateCcw } from "lucide-react";
 import Button from "../components/common/Button";
 import DataTable from "../components/common/DataTable";
 import { fetchActivityLogs } from "../redux/actions/activityLogActions";
-import { fetchEmployees } from "../redux/actions/employeeActions";
+import { fetchEmployeeOptions } from "../redux/actions/lookupActions";
 import { formatDateTime } from "../utils/dateUtils";
 
 const activityTypeOptions = [
@@ -227,17 +227,17 @@ export default function ActivityLogs() {
     records: employeeRecords,
     loading: employeesLoading,
     error: employeesError,
-  } = useSelector((state) => state.employees);
+  } = useSelector((state) => state.lookups.employeeOptions);
 
   useEffect(() => {
-    dispatch(fetchEmployees({ page: 1, per_page: 100 }));
+    dispatch(fetchEmployeeOptions());
   }, [dispatch]);
 
   const employeeOptions = useMemo(
     () =>
       employeeRecords
         .map((employee) => {
-          const id = employee.id ?? employee.user_id ?? employee.employee_id;
+          const id = employee.id;
           const name =
             employee.name ||
             employee.full_name ||

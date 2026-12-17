@@ -6,6 +6,7 @@ const lookupRows = (payload, collection) => {
     states: "state",
     departments: "department",
     designations: "designation",
+    employees: "employee",
     cities: "city",
     currencies: "currency",
     project_tags: "project_tag",
@@ -179,6 +180,71 @@ export const fetchDesignations = createAsyncThunk(
       { search, page: 1, per_page: 100, department_id: departmentId },
       rejectWithValue
     )
+);
+
+export const fetchEmployeeOptions = createAsyncThunk(
+    "lookups/fetchEmployeeOptions",
+    async ({ search = "" } = {}, { rejectWithValue, signal }) => {
+      const records = [];
+      const perPage = 100;
+      let page = 1;
+
+      try {
+        while (true) {
+          const response = await axiosInstance.get("/lookups/employees", {
+            params: {
+              search,
+              page,
+              per_page: perPage,
+              include_interns: true,
+              include_inactive: true,
+            },
+            signal,
+          });
+          const payload = response.data;
+
+          if (payload?.success === false) {
+            return rejectWithValue(
+              payload.message || "Failed to fetch employee options."
+            );
+          }
+
+          const pageRecords = lookupRows(payload, "employees");
+          records.push(...pageRecords);
+
+          const metadata =
+            payload?.meta ||
+            payload?.pagination ||
+            payload?.data?.meta ||
+            payload?.data?.pagination ||
+            {};
+          const lastPage = Number(metadata.last_page ?? metadata.lastPage);
+          if (Number.isInteger(lastPage) && lastPage > page) {
+            page += 1;
+            continue;
+          }
+          if (!Number.isInteger(lastPage) && pageRecords.length === perPage) {
+            page += 1;
+            continue;
+          }
+          break;
+        }
+
+        return records;
+      } catch (error) {
+        const responseData = error.response?.data;
+        const validationMessage = responseData?.errors
+          ? Object.values(responseData.errors).flat().filter(Boolean).join(" ")
+          : "";
+
+        return rejectWithValue(
+          responseData?.message ||
+            validationMessage ||
+            error.message ||
+            "Failed to fetch employee options."
+        );
+      }
+    }
 );
 
 export const fetchCities = createAsyncThunk(
