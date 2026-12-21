@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import {
   Building2,
-  CheckCircle2,
   CircleMinus,
   CirclePlus,
   Save,
@@ -79,7 +78,6 @@ export default function PaySlipsSetting() {
   const [form, setForm] = useState(initialSettings);
   const [savedForm, setSavedForm] = useState(initialSettings);
   const [errors, setErrors] = useState({});
-  const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -113,14 +111,9 @@ export default function PaySlipsSetting() {
   const updateField = (field, value) => {
     setForm((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: "" }));
-    setMessage("");
   };
 
-  const handleCancel = () => {
-    setForm(savedForm);
-    setErrors({});
-    setMessage("");
-  };
+
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -146,7 +139,6 @@ export default function PaySlipsSetting() {
     });
 
     setErrors(nextErrors);
-    setMessage("");
     if (Object.keys(nextErrors).length) return;
 
     setSaving(true);
@@ -172,7 +164,11 @@ export default function PaySlipsSetting() {
       };
       setForm(values);
       setSavedForm(values);
-      setMessage(response?.message || "Pay slip settings saved successfully.");
+      showToast({
+        type: "success",
+        title: "Salary settings updated",
+        message: response?.message || "Salary settings updated successfully.",
+      });
     } catch (error) {
       showToast({
         type: "error",
@@ -267,23 +263,8 @@ export default function PaySlipsSetting() {
             </div>
           </div>
 
-          {message && (
-            <p role="status" className="mx-5 mb-5 flex items-center gap-2 rounded-xl border border-brand-teal-soft bg-brand-teal-soft px-4 py-3 text-sm font-medium text-brand-teal-dark sm:mx-7">
-              <CheckCircle2 size={17} />
-              {message}
-            </p>
-          )}
-
           <div className="flex flex-col-reverse gap-3 border-t border-border-default px-5 py-4 sm:flex-row sm:justify-end sm:px-7">
-            <button
-              type="button"
-              onClick={handleCancel}
-              disabled={loading || saving || !canUpdate}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-border-default px-5 py-2.5 text-sm font-medium text-neutral-600 transition hover:bg-surface-subtle"
-            >
-              <X size={17} />
-              Cancel
-            </button>
+
             <button
               type="submit"
               disabled={loading || saving || !canUpdate}

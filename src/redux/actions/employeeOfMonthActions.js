@@ -1,21 +1,25 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import axiosInstance from "../../api/axiosInstance";
 
+const getApiErrorMessage = (responseData, fallback) => {
+  const validation = responseData?.errors
+    ? Object.values(responseData.errors).flat().filter(Boolean).join(" ")
+    : "";
+  return validation || responseData?.message || fallback;
+};
+
 const request = (name, action, fallback) =>
   createAsyncThunk(name, async (args, { rejectWithValue }) => {
     try {
       const response = await action(args);
       if (response.data?.success === false) {
-        return rejectWithValue(response.data.message || fallback);
+        return rejectWithValue(getApiErrorMessage(response.data, fallback));
       }
       return response.data;
     } catch (error) {
       const responseData = error.response?.data;
-      const validation = responseData?.errors
-        ? Object.values(responseData.errors).flat().filter(Boolean).join(" ")
-        : "";
       return rejectWithValue(
-        responseData?.message || validation || error.message || fallback,
+        getApiErrorMessage(responseData, error.message || fallback),
       );
     }
   });

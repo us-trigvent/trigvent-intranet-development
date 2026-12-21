@@ -1,197 +1,357 @@
-
-import { useState } from "react";
-
+import { useCallback, useEffect, useMemo, useState } from "react";
+import axiosInstance from "../api/axiosInstance";
+import DashboardCard from "../components/DashboardCard";
+import SummaryCard from "../components/SummaryCard";
 import {
-  UsersRound,
-  CalendarClock,
-  PartyPopper,
+  BriefcaseBusiness,
   Cake,
   CalendarCheck,
+  CalendarClock,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
-  Clock3,
-  Sparkles,
-  Palmtree,
-  BriefcaseBusiness,
-  Gift,
   CircleCheck,
+  Clock3,
+  Gift,
+  Loader2,
+  Palmtree,
+  PartyPopper,
+  Sparkles,
   TrendingUp,
+  UsersRound,
 } from "lucide-react";
 
-import SummaryCard from "../components/SummaryCard";
-import DashboardCard from "../components/DashboardCard";
-
-// -----------------------------------------
-// Sample dashboard data
-// Replace this data with API responses later
-// -----------------------------------------
-
-const dashboardStats = [
-  {
-    title: "Employees on Leave",
-    value: 0,
-    description: "All available today",
-    icon: UsersRound,
-    color: "teal",
-  },
-  {
-    title: "Upcoming Leaves",
-    value: 1,
-    description: "Scheduled leave records",
-    icon: CalendarClock,
-    color: "amber",
-  },
-  {
-    title: "Upcoming Events",
-    value: 0,
-    description: "Company activities",
-    icon: PartyPopper,
-    color: "violet",
-  },
-  {
-    title: "Birthdays This Month",
-    value: 0,
-    description: "Employee celebrations",
-    icon: Cake,
-    color: "rose",
-  },
+const holidayThemes = [
+  "from-orange-dark via-orange-dark to-warning",
+  "from-cyan-dark via-brand-teal-dark to-warning",
+  "from-violet-dark via-violet to-rose",
 ];
 
-const upcomingLeaves = [
-  {
-    id: 1,
-    name: "Shekhar",
-    department: "Engineering",
-    startDate: "30 Oct 2026",
-    endDate: "30 Oct 2026",
-    duration: "Full day",
-    initials: "SH",
-  },
-];
+const counterIcons = {
+  active_employees: UsersRound,
+  active_interns: UsersRound,
+  active_trainees: UsersRound,
+  assigned_trainees: UsersRound,
+  active_projects: BriefcaseBusiness,
+  assigned_projects: BriefcaseBusiness,
+  active_tasks: CalendarCheck,
+  assigned_tasks: CalendarCheck,
+};
 
-const holidays = [
-  {
-    name: "Lohri",
-    date: "13 January 2026",
-    day: "Tuesday",
-    month: "JAN",
-    dayNumber: "13",
-    description:
-      "Celebrating warmth, harvest and new beginnings.",
-    theme: "from-orange-dark via-orange-dark to-warning",
-  },
-  {
-    name: "Republic Day",
-    date: "26 January 2026",
-    day: "Monday",
-    month: "JAN",
-    dayNumber: "26",
-    description:
-      "Honouring the spirit and values of our nation.",
-    theme: "from-cyan-dark via-brand-teal-dark to-warning",
-  },
-  {
-    name: "Holi",
-    date: "4 March 2026",
-    day: "Wednesday",
-    month: "MAR",
-    dayNumber: "04",
-    description:
-      "A joyful celebration of colour and togetherness.",
-    theme: "from-violet-dark via-violet to-rose",
-  },
-];
+const counterColors = ["teal", "amber", "violet", "rose"];
 
-// -----------------------------------------
-// Reusable empty state
-// -----------------------------------------
+function getRows(payload) {
+  if (Array.isArray(payload?.data)) return payload.data;
+  if (Array.isArray(payload?.data?.data)) return payload.data.data;
+  return [];
+}
+
+function getErrorMessage(error, fallback) {
+  return (
+    error?.response?.data?.message ||
+    error?.message ||
+    fallback
+  );
+}
+
+function parseDate(value) {
+  if (!value) return null;
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? new Date(`${value}T00:00:00`)
+    : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function formatDate(value, options = { day: "numeric", month: "short", year: "numeric" }) {
+  const date = parseDate(value);
+  return date ? date.toLocaleDateString("en-GB", options) : "Date unavailable";
+}
 
 function EmptyState({ icon: Icon, title, description }) {
   return (
-    <div
-      className="flex min-h-[112px] flex-col items-center
-      justify-center rounded-xl border border-dashed
-      border-border-default bg-surface-subtle/70 px-4 py-5 text-center"
-    >
-      <div
-        className="mb-3 flex h-10 w-10 items-center
-        justify-center rounded-full bg-white text-neutral-400
-        shadow-sm ring-1 ring-border-light"
-      >
+    <div className="flex min-h-[112px] flex-col items-center justify-center rounded-xl border border-dashed border-border-default bg-surface-subtle/70 px-4 py-5 text-center">
+      <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-white text-neutral-400 shadow-sm ring-1 ring-border-light">
         <Icon size={19} strokeWidth={1.7} />
       </div>
-
-      <p className="text-sm font-medium text-text-secondary">
-        {title}
-      </p>
-
-      <p className="mt-1 text-xs leading-5 text-neutral-500">
-        {description}
-      </p>
+      <p className="text-sm font-medium text-text-secondary">{title}</p>
+      <p className="mt-1 text-xs leading-5 text-neutral-500">{description}</p>
     </div>
   );
 }
 
-// -----------------------------------------
-// Upcoming leaves list
-// -----------------------------------------
+function LoadState({ error, title }) {
+  if (error) {
+    return (
+      <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger-dark">
+        {error}
+      </p>
+    );
+  }
+
+  return (
+    <div className="flex min-h-[112px] items-center justify-center gap-2 text-sm text-neutral-500">
+      <Loader2 size={17} className="animate-spin text-brand-teal" />
+      {title}
+    </div>
+  );
+}
 
 function LeaveList({ leaves }) {
   if (!leaves.length) {
     return (
       <EmptyState
-        icon={CalendarDays}
-        title="No upcoming leaves"
-        description="Approved leave records will appear here."
+        icon={CircleCheck}
+        title="Everyone is available"
+        description="There are no employees on leave today."
       />
     );
   }
 
   return (
     <div className="divide-y divide-slate-100">
-      {leaves.map((leave) => (
-        <div
-          key={leave.id}
-          className="flex flex-col gap-4 py-4
-          first:pt-0 last:pb-0 sm:flex-row
-          sm:items-center sm:justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div
-              className="flex h-11 w-11 shrink-0
-              items-center justify-center rounded-full
-              bg-brand-teal-soft text-sm font-semibold
-              text-brand-teal-dark"
-            >
-              {leave.initials ||
-                leave.name.slice(0, 2).toUpperCase()}
+      {leaves.map((leave) => {
+        const name = leave.employee?.name || leave.name || "Employee";
+        const startDate = leave.from_date || leave.start_date;
+        const endDate = leave.to_date || leave.end_date || startDate;
+        const days = Number(leave.number_of_days);
+        const duration = Number.isFinite(days) && days > 0
+          ? `${days} ${days === 1 ? "day" : "days"}`
+          : leave.leave_type || "Leave";
+
+        return (
+          <div
+            key={leave.id ?? `${name}-${startDate}`}
+            className="flex flex-col gap-4 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex items-center gap-3">
+              {leave.employee?.avatar_url ? (
+                <img
+                  src={leave.employee.avatar_url}
+                  alt=""
+                  className="h-11 w-11 shrink-0 rounded-full object-cover"
+                />
+              ) : (
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-teal-soft text-sm font-semibold text-brand-teal-dark">
+                  {name.slice(0, 2).toUpperCase()}
+                </div>
+              )}
+              <div>
+                <p className="text-sm font-semibold text-text-strong">{name}</p>
+                {leave.department && (
+                  <p className="mt-1 text-xs text-neutral-500">{leave.department}</p>
+                )}
+                <p className="mt-1 text-xs text-neutral-500">
+                  {formatDate(startDate)}
+                  {endDate && endDate !== startDate ? ` – ${formatDate(endDate)}` : ""}
+                </p>
+              </div>
             </div>
+            <span className="flex w-fit items-center gap-2 rounded-lg bg-warning-soft px-3 py-2 text-xs font-medium text-warning-dark">
+              <Clock3 size={14} />
+              {duration}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
-            <div>
-              <p className="text-sm font-semibold text-text-strong">
-                {leave.name}
-              </p>
+function HolidayCalendar({ holidays, loading, error }) {
+  const [holidayIndex, setHolidayIndex] = useState(0);
+  const activeIndex = holidays.length ? holidayIndex % holidays.length : 0;
+  const holiday = holidays[activeIndex];
 
-              <p className="mt-1 text-xs text-neutral-500">
-                {leave.department}
-              </p>
+  const changeHoliday = (direction) => {
+    setHolidayIndex((current) => (
+      (current + direction + holidays.length) % holidays.length
+    ));
+  };
 
-              <p className="mt-1 text-xs text-neutral-500">
-                {leave.startDate === leave.endDate
-                  ? leave.startDate
-                  : `${leave.startDate} – ${leave.endDate}`}
-              </p>
+  return (
+    <DashboardCard
+      title="Holiday Calendar"
+      subtitle={`Public holidays · ${new Date().getFullYear()}`}
+      icon={Palmtree}
+      action={
+        <span className="rounded-lg border border-border-default bg-surface-subtle px-3 py-1.5 text-xs font-semibold text-neutral-600">
+          {new Date().getFullYear()}
+        </span>
+      }
+    >
+      {loading || error ? (
+        <LoadState error={error} title="Loading holidays..." />
+      ) : !holiday ? (
+        <EmptyState
+          icon={CalendarDays}
+          title="No holidays found"
+          description="Enabled company holidays will appear here."
+        />
+      ) : (
+        <>
+          <div className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${holidayThemes[activeIndex % holidayThemes.length]} p-6 text-white sm:p-8`}>
+            <div className="absolute -right-10 -top-16 h-48 w-48 rounded-full border border-white/15" />
+            <div className="absolute -right-2 -top-8 h-32 w-32 rounded-full border border-white/15" />
+            <div className="absolute -bottom-20 -left-8 h-44 w-44 rounded-full border border-white/15" />
+            <div className="relative flex items-start justify-between gap-4">
+              <div>
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em]">
+                  <Sparkles size={13} />
+                  Company Holiday
+                </span>
+                <h3 className="mt-5 text-3xl font-bold tracking-tight sm:text-4xl">
+                  {holiday.title}
+                </h3>
+                <p className="mt-2 max-w-xs text-sm leading-6 text-white/80">
+                  {holiday.description || "A company holiday."}
+                </p>
+              </div>
+              <div className="flex h-[76px] w-[68px] shrink-0 flex-col items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20">
+                <span className="text-[10px] font-semibold tracking-[0.18em]">
+                  {formatDate(holiday.date, { month: "short" }).toUpperCase()}
+                </span>
+                <span className="text-3xl font-bold">
+                  {parseDate(holiday.date)?.getDate() ?? "—"}
+                </span>
+              </div>
+            </div>
+            <div className="relative mt-7 flex flex-wrap items-center justify-between gap-4 border-t border-white/20 pt-4">
+              <div className="flex items-center gap-2 text-sm text-white/90">
+                <CalendarDays size={16} />
+                {holiday.day || formatDate(holiday.date, { weekday: "long" })},{" "}
+                {formatDate(holiday.date)}
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => changeHoliday(-1)}
+                  aria-label="Previous holiday"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/30 bg-white/10 transition hover:bg-white/20"
+                >
+                  <ChevronLeft size={19} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => changeHoliday(1)}
+                  aria-label="Next holiday"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/30 bg-white/10 transition hover:bg-white/20"
+                >
+                  <ChevronRight size={19} />
+                </button>
+              </div>
             </div>
           </div>
+          <div className="mt-4 flex items-center justify-between">
+            <div className="flex gap-1.5">
+              {holidays.map((item, index) => (
+                <button
+                  key={item.id ?? `${item.title}-${item.date}`}
+                  type="button"
+                  onClick={() => setHolidayIndex(index)}
+                  aria-label={`Show ${item.title}`}
+                  className={`h-1.5 rounded-full transition-all ${
+                    index === activeIndex
+                      ? "w-7 bg-brand-teal"
+                      : "w-1.5 bg-neutral-200 hover:bg-neutral-400"
+                  }`}
+                />
+              ))}
+            </div>
+            <p className="text-xs text-neutral-400">
+              {activeIndex + 1} of {holidays.length} holidays
+            </p>
+          </div>
+        </>
+      )}
+    </DashboardCard>
+  );
+}
 
-          <span
-            className="flex w-fit items-center gap-2
-            rounded-lg bg-warning-soft px-3 py-2
-            text-xs font-medium text-warning-dark"
-          >
-            <Clock3 size={14} />
-            {leave.duration}
+function UpcomingEvents({ events, loading, error }) {
+  if (loading || error) return <LoadState error={error} title="Loading events..." />;
+  if (!events.length) {
+    return (
+      <EmptyState
+        icon={CalendarDays}
+        title="No upcoming events"
+        description="Company events and activities will appear here."
+      />
+    );
+  }
+
+  return (
+    <div className="divide-y divide-slate-100">
+      {events.map((event) => (
+        <article key={event.id} className="py-4 first:pt-0 last:pb-0">
+          <h3 className="text-sm font-semibold text-text-strong">{event.title}</h3>
+          {event.description && (
+            <p className="mt-1 text-sm leading-5 text-neutral-500">{event.description}</p>
+          )}
+          <p className="mt-2 flex items-center gap-2 text-xs font-medium text-brand-teal-dark">
+            <CalendarClock size={14} />
+            {formatDate(event.start_datetime, {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+            {event.end_datetime
+              ? ` – ${formatDate(event.end_datetime, {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+              })}`
+              : ""}
+          </p>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+function CelebrationList({ celebrations, loading, error, emptyTitle, emptyDescription }) {
+  if (loading || error) return <LoadState error={error} title="Loading celebrations..." />;
+  if (!celebrations.length) {
+    return (
+      <EmptyState
+        icon={Gift}
+        title={emptyTitle}
+        description={emptyDescription}
+      />
+    );
+  }
+
+  return (
+    <div className="divide-y divide-slate-100">
+      {celebrations.map((celebration) => (
+        <div
+          key={celebration.id ?? `${celebration.name}-${celebration.celebration_date}`}
+          className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
+        >
+          {celebration.image_url ? (
+            <img
+              src={celebration.image_url}
+              alt=""
+              className="h-10 w-10 rounded-full object-cover"
+            />
+          ) : (
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-teal-soft text-sm font-semibold text-brand-teal-dark">
+              {(celebration.name || "?").slice(0, 2).toUpperCase()}
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-text-strong">
+              {celebration.name || "Employee"}
+            </p>
+            <p className="mt-1 text-xs text-neutral-500">
+              {celebration.display_heading || celebration.heading || "Celebration"}
+            </p>
+          </div>
+          <span className="shrink-0 text-xs font-medium text-neutral-500">
+            {formatDate(celebration.celebration_date, { day: "numeric", month: "short" })}
           </span>
         </div>
       ))}
@@ -199,300 +359,270 @@ function LeaveList({ leaves }) {
   );
 }
 
-// -----------------------------------------
-// Holiday calendar
-// -----------------------------------------
+export default function Dashboard() {
+  const [data, setData] = useState({
+    summary: undefined,
+    events: undefined,
+    holidays: undefined,
+    celebrations: undefined,
+  });
+  const [errors, setErrors] = useState({});
+  const [loading, setLoading] = useState(true);
 
-function HolidayCalendar() {
-  const [holidayIndex, setHolidayIndex] = useState(0);
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    const year = new Date().getFullYear();
+    const daysRemainingInMonth =
+      new Date(year, new Date().getMonth() + 1, 0).getDate() - new Date().getDate() + 1;
+    const request = (path, params) =>
+      axiosInstance.get(path, { params }).then((response) => {
+        if (response.data?.success === false) {
+          throw new Error(response.data.message || "The request was not successful.");
+        }
+        return response.data;
+      });
 
-  const holiday = holidays[holidayIndex];
+    const results = await Promise.allSettled([
+      request("/dashboard/summary"),
+      request("/dashboard/upcoming-events"),
+      request("/dashboard/holidays", { year }),
+      request("/dashboard/celebrations", { days: daysRemainingInMonth }),
+    ]);
 
-  const changeHoliday = (direction) => {
-    setHolidayIndex(
-      (current) =>
-        (current + direction + holidays.length) %
-        holidays.length
-    );
+    const nextData = {};
+    const nextErrors = {};
+    const keys = ["summary", "events", "holidays", "celebrations"];
+    const fallbacks = {
+      summary: "Failed to load dashboard summary.",
+      events: "Failed to load upcoming events.",
+      holidays: "Failed to load holidays.",
+      celebrations: "Failed to load celebrations.",
+    };
+
+    results.forEach((result, index) => {
+      const key = keys[index];
+      if (result.status === "rejected") {
+        nextData[key] = null;
+        nextErrors[key] = getErrorMessage(result.reason, fallbacks[key]);
+      } else {
+        const payload = result.value?.data;
+        nextData[key] = key === "summary" ? payload || {} : getRows(result.value);
+      }
+    });
+
+    setData(nextData);
+    setErrors(nextErrors);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    // Load the dashboard after mount; the request updates its own loading state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadDashboard();
+  }, [loadDashboard]);
+
+  const today = new Date();
+  const yearMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+  const leavesToday = data.summary?.leaves_today || [];
+  const upcomingLeaves = data.summary?.upcoming_leaves || [];
+  const events = data.events || [];
+  const holidays = data.holidays || [];
+  const celebrations = useMemo(
+    () => (data.celebrations || []).filter(
+      (item) => (item.celebration_date || "").startsWith(yearMonth),
+    ),
+    [data.celebrations, yearMonth],
+  );
+  const birthdays = celebrations.filter((item) =>
+    `${item.heading || ""} ${item.display_heading || ""}`.toLowerCase().includes("birthday"),
+  );
+  const anniversaries = celebrations.filter((item) =>
+    `${item.heading || ""} ${item.display_heading || ""}`.toLowerCase().includes("anniversary"),
+  );
+
+  const standardStats = [
+    {
+      title: "Employees on Leave",
+      value: leavesToday.length,
+      description: "On leave today",
+      icon: UsersRound,
+      color: "teal",
+      key: "summary",
+    },
+    {
+      title: "Upcoming Leaves",
+      value: upcomingLeaves.length,
+      description: "Scheduled over the next 7 days",
+      icon: CalendarClock,
+      color: "amber",
+      key: "summary",
+    },
+    {
+      title: "Upcoming Events",
+      value: events.length,
+      description: "Company activities",
+      icon: PartyPopper,
+      color: "violet",
+      key: "events",
+    },
+    {
+      title: "Birthdays This Month",
+      value: birthdays.length,
+      description: "Employee celebrations",
+      icon: Cake,
+      color: "rose",
+      key: "celebrations",
+    },
+  ];
+
+  const counters = Object.entries(data.summary?.counters || {});
+  const stats = counters.length
+    ? counters.map(([key, value], index) => ({
+      title: key.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase()),
+      value,
+      description: data.summary?.role
+        ? `${data.summary.role[0].toUpperCase()}${data.summary.role.slice(1)} dashboard`
+        : "Dashboard total",
+      icon: counterIcons[key] || TrendingUp,
+      color: counterColors[index % counterColors.length],
+      key: "summary",
+    }))
+    : standardStats;
+
+  const statValue = (stat) => {
+    if (errors[stat.key]) return "—";
+    if (loading && data[stat.key] === undefined) return "…";
+    return stat.value;
   };
 
+  const failureCount = Object.keys(errors).length;
+
   return (
-    <DashboardCard
-      title="Holiday Calendar"
-      subtitle="Public holidays · 2026"
-      icon={Palmtree}
-      action={
-        <span
-          className="rounded-lg border border-border-default
-          bg-surface-subtle px-3 py-1.5 text-xs font-semibold
-          text-neutral-600"
-        >
-          2026
-        </span>
-      }
-    >
-      {/* Holiday Banner */}
-      <div
-        className={`relative overflow-hidden rounded-2xl
-        bg-gradient-to-br ${holiday.theme}
-        p-6 text-white sm:p-8`}
-      >
-        <div
-          className="absolute -right-10 -top-16 h-48
-          w-48 rounded-full border border-white/15"
-        />
-
-        <div
-          className="absolute -right-2 -top-8 h-32
-          w-32 rounded-full border border-white/15"
-        />
-
-        <div
-          className="absolute -bottom-20 -left-8 h-44
-          w-44 rounded-full border border-white/15"
-        />
-
-        <div className="relative flex items-start justify-between gap-4">
-          <div>
-            <span
-              className="inline-flex items-center gap-2
-              rounded-full border border-white/25
-              bg-white/10 px-3 py-1.5 text-[10px]
-              font-semibold uppercase tracking-[0.16em]"
-            >
-              <Sparkles size={13} />
-              Company Holiday
-            </span>
-
-            <h3
-              className="mt-5 text-3xl font-bold
-              tracking-tight sm:text-4xl"
-            >
-              {holiday.name}
-            </h3>
-
-            <p
-              className="mt-2 max-w-xs text-sm
-              leading-6 text-white/80"
-            >
-              {holiday.description}
-            </p>
-          </div>
-
-          <div
-            className="flex h-[76px] w-[68px] shrink-0
-            flex-col items-center justify-center
-            rounded-xl bg-white/15 ring-1 ring-white/20"
-          >
-            <span
-              className="text-[10px] font-semibold
-              tracking-[0.18em]"
-            >
-              {holiday.month}
-            </span>
-
-            <span className="text-3xl font-bold">
-              {holiday.dayNumber}
-            </span>
-          </div>
-        </div>
-
-        <div
-          className="relative mt-7 flex flex-wrap
-          items-center justify-between gap-4
-          border-t border-white/20 pt-4"
-        >
-          <div
-            className="flex items-center gap-2
-            text-sm text-white/90"
-          >
-            <CalendarDays size={16} />
-            {holiday.day}, {holiday.date}
-          </div>
-
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => changeHoliday(-1)}
-              aria-label="Previous holiday"
-              className="flex h-9 w-9 items-center
-              justify-center rounded-lg border
-              border-white/30 bg-white/10
-              transition hover:bg-white/20"
-            >
-              <ChevronLeft size={19} />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => changeHoliday(1)}
-              aria-label="Next holiday"
-              className="flex h-9 w-9 items-center
-              justify-center rounded-lg border
-              border-white/30 bg-white/10
-              transition hover:bg-white/20"
-            >
-              <ChevronRight size={19} />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Carousel Indicators */}
-      <div className="mt-4 flex items-center justify-between">
-        <div className="flex gap-1.5">
-          {holidays.map((item, index) => (
-            <button
-              key={item.name}
-              type="button"
-              onClick={() => setHolidayIndex(index)}
-              aria-label={`Show ${item.name}`}
-              className={`h-1.5 rounded-full transition-all ${
-                index === holidayIndex
-                  ? "w-7 bg-brand-teal"
-                  : "w-1.5 bg-neutral-200 hover:bg-neutral-400"
-              }`}
-            />
-          ))}
-        </div>
-
-        <p className="text-xs text-neutral-400">
-          {holidayIndex + 1} of {holidays.length} holidays
-        </p>
-      </div>
-    </DashboardCard>
-  );
-}
-
-// -----------------------------------------
-// Main Dashboard
-// -----------------------------------------
-
-export default function Dashboard() {
-  return (
-    <div
-      className="min-h-screen bg-page
-      px-4 pb-8 pt-20 sm:px-6 sm:pt-20
-      lg:px-8 lg:pt-8"
-    >
-      {/* Page Header */}
-      <header
-        className="mb-7 flex flex-col justify-between
-        gap-5 sm:flex-row sm:items-center"
-      >
+    <div className="min-h-screen bg-page px-4 pb-8 pt-20 sm:px-6 sm:pt-20 lg:px-8 lg:pt-8">
+      <header className="mb-7 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
         <div>
-          <div
-            className="mb-2 flex items-center gap-2
-            text-xs font-medium text-neutral-500"
-          >
+          <div className="mb-2 flex items-center gap-2 text-xs font-medium text-neutral-500">
             <span>Trigvent</span>
             <span className="text-neutral-300">/</span>
             <span className="text-brand-teal">Dashboard</span>
           </div>
-
-          <h1
-            className="text-2xl font-semibold
-            tracking-tight text-navy-dark sm:text-3xl"
-          >
-            Good day!{" "}
-            <span className="text-brand-teal">
-              Welcome back.
-            </span>
+          <h1 className="text-2xl font-semibold tracking-tight text-navy-dark sm:text-3xl">
+            Good day! <span className="text-brand-teal">Welcome back.</span>
           </h1>
-
           <p className="mt-2 text-sm text-neutral-500">
             Here's your company activity and upcoming celebrations.
           </p>
         </div>
-
-        <div
-          className="flex w-fit items-center gap-3
-          rounded-xl border border-border-default
-          bg-white px-4 py-3 shadow-sm"
-        >
-          <div
-            className="flex h-9 w-9 items-center
-            justify-center rounded-lg bg-brand-teal-soft
-            text-brand-teal"
-          >
+        <div className="flex w-fit items-center gap-3 rounded-xl border border-border-default bg-white px-4 py-3 shadow-sm">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-teal-soft text-brand-teal">
             <CalendarDays size={19} />
           </div>
-
           <div>
-            <p
-              className="text-[11px] font-medium
-              uppercase tracking-wider text-neutral-400"
-            >
+            <p className="text-[11px] font-medium uppercase tracking-wider text-neutral-400">
               Current month
             </p>
-
             <p className="mt-0.5 text-sm font-semibold text-text-strong">
-              October 2026
+              {today.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}
             </p>
           </div>
         </div>
       </header>
 
-      {/* Summary Cards: Data passed through props */}
-      <div
-        className="mb-6 grid grid-cols-1 gap-4
-        sm:grid-cols-2 xl:grid-cols-4"
-      >
-        {dashboardStats.map((stat) => (
-          <SummaryCard key={stat.title} {...stat} />
+      {failureCount > 0 && (
+        <div className="mb-5 flex flex-col justify-between gap-3 rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 sm:flex-row sm:items-center">
+          <div>
+            <p role="alert" className="text-sm font-semibold text-danger-dark">
+              Some dashboard information could not be loaded.
+            </p>
+            <p className="mt-1 text-xs text-danger-dark">
+              {Object.values(errors).join(" ")}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={loadDashboard}
+            disabled={loading}
+            className="shrink-0 rounded-lg border border-danger/30 bg-white px-3 py-2 text-xs font-semibold text-danger-dark transition hover:bg-danger-soft disabled:opacity-50"
+          >
+            {loading ? "Refreshing..." : "Retry"}
+          </button>
+        </div>
+      )}
+
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {stats.map((stat) => (
+          <SummaryCard key={stat.title} {...stat} value={statValue(stat)} />
         ))}
       </div>
 
-      {/* Main Dashboard Grid */}
-      <div
-        className="grid grid-cols-1 items-start gap-5
-        xl:grid-cols-[1.08fr_0.92fr] xl:gap-6"
-      >
-        {/* Left Column */}
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[1.08fr_0.92fr] xl:gap-6">
         <div className="flex min-w-0 flex-col gap-5">
           <DashboardCard
             title="On Leave Today"
             subtitle="Employee availability for today"
             icon={CalendarCheck}
+            action={data.summary && !errors.summary ? (
+              <span className="rounded-full bg-brand-teal-soft px-2.5 py-1 text-xs font-semibold text-brand-teal-dark">
+                {leavesToday.length} away
+              </span>
+            ) : null}
           >
-            <EmptyState
-              icon={CircleCheck}
-              title="Everyone is available"
-              description="There are no employees on leave today."
-            />
+            {loading && data.summary === undefined ? (
+              <LoadState title="Loading leave information..." />
+            ) : errors.summary ? (
+              <LoadState error={errors.summary} />
+            ) : (
+              <LeaveList leaves={leavesToday} />
+            )}
           </DashboardCard>
 
           <DashboardCard
             title="Upcoming Leaves"
             subtitle="Employees scheduled to be away"
             icon={CalendarClock}
-            action={
-              <span
-                className="rounded-full bg-brand-teal-soft
-                px-2.5 py-1 text-xs font-semibold
-                text-brand-teal-dark"
-              >
+            action={data.summary && !errors.summary ? (
+              <span className="rounded-full bg-brand-teal-soft px-2.5 py-1 text-xs font-semibold text-brand-teal-dark">
                 {upcomingLeaves.length} scheduled
               </span>
-            }
+            ) : null}
           >
-            <LeaveList leaves={upcomingLeaves} />
+            {loading && data.summary === undefined ? (
+              <LoadState title="Loading upcoming leaves..." />
+            ) : errors.summary ? (
+              <LoadState error={errors.summary} />
+            ) : upcomingLeaves.length ? (
+              <LeaveList leaves={upcomingLeaves} />
+            ) : (
+              <EmptyState
+                icon={CalendarDays}
+                title="No upcoming leaves"
+                description="Approved leave records for the next 7 days will appear here."
+              />
+            )}
           </DashboardCard>
 
-          <HolidayCalendar />
+          <HolidayCalendar
+            holidays={holidays}
+            loading={loading && data.holidays === undefined}
+            error={errors.holidays}
+          />
         </div>
 
-        {/* Right Column */}
         <div className="flex min-w-0 flex-col gap-5">
           <DashboardCard
             title="Upcoming Events"
             subtitle="What's happening at Trigvent"
             icon={PartyPopper}
+            action={data.events && !errors.events ? (
+              <span className="rounded-full bg-brand-teal-soft px-2.5 py-1 text-xs font-semibold text-brand-teal-dark">
+                {events.length} events
+              </span>
+            ) : null}
           >
-            <EmptyState
-              icon={CalendarDays}
-              title="No upcoming events"
-              description="Company events and activities will appear here."
+            <UpcomingEvents
+              events={events}
+              loading={loading && data.events === undefined}
+              error={errors.events}
             />
           </DashboardCard>
 
@@ -501,10 +631,12 @@ export default function Dashboard() {
             subtitle="Celebrate your teammates"
             icon={Cake}
           >
-            <EmptyState
-              icon={Gift}
-              title="No birthdays this month"
-              description="Employee birthdays will be displayed here."
+            <CelebrationList
+              celebrations={birthdays}
+              loading={loading && data.celebrations === undefined}
+              error={errors.celebrations}
+              emptyTitle="No birthdays this month"
+              emptyDescription="Employee birthdays will be displayed here."
             />
           </DashboardCard>
 
@@ -513,47 +645,27 @@ export default function Dashboard() {
             subtitle="Recognising employee milestones"
             icon={Sparkles}
           >
-            <EmptyState
-              icon={CalendarClock}
-              title="No anniversaries this month"
-              description="Work anniversaries will appear here."
+            <CelebrationList
+              celebrations={anniversaries}
+              loading={loading && data.celebrations === undefined}
+              error={errors.celebrations}
+              emptyTitle="No anniversaries this month"
+              emptyDescription="Work anniversaries will appear here."
             />
           </DashboardCard>
 
-          {/* Company Information */}
-          <div
-            className="relative overflow-hidden
-            rounded-2xl bg-brand-navy p-6 text-white"
-          >
-            <div
-              className="absolute -right-8 -top-8
-              h-32 w-32 rounded-full bg-white/5"
-            />
-
+          <div className="relative overflow-hidden rounded-2xl bg-brand-navy p-6 text-white">
+            <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/5" />
             <div className="relative flex items-start gap-4">
-              <div
-                className="flex h-11 w-11 shrink-0
-                items-center justify-center rounded-xl
-                bg-white/10 text-brand-teal-light"
-              >
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10 text-brand-teal-light">
                 <BriefcaseBusiness size={22} />
               </div>
-
               <div>
-                <h3 className="text-sm font-semibold">
-                  Your workplace at a glance
-                </h3>
-
+                <h3 className="text-sm font-semibold">Your workplace at a glance</h3>
                 <p className="mt-2 text-sm leading-6 text-neutral-300">
-                  Keep up with team availability, company
-                  holidays, and important employee milestones
-                  from one place.
+                  Keep up with team availability, company holidays, and important employee milestones from one place.
                 </p>
-
-                <div
-                  className="mt-4 flex items-center gap-2
-                  text-xs font-medium text-brand-teal-light"
-                >
+                <div className="mt-4 flex items-center gap-2 text-xs font-medium text-brand-teal-light">
                   <TrendingUp size={15} />
                   Trigvent Employee Portal
                 </div>
@@ -563,14 +675,8 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Footer */}
-      <footer
-        className="mt-8 flex flex-col items-center
-        justify-between gap-2 border-t border-border-default
-        pt-5 text-xs text-neutral-400 sm:flex-row"
-      >
-        <span>© 2026 Trigvent Solutions</span>
-
+      <footer className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-border-default pt-5 text-xs text-neutral-400 sm:flex-row">
+        <span>© {today.getFullYear()} Trigvent Solutions</span>
         <span className="flex items-center gap-1.5">
           <span className="h-1.5 w-1.5 rounded-full bg-brand-teal" />
           Internal Employee Portal

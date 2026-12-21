@@ -66,6 +66,9 @@ import DeviceListing from "../pages/DeviceListing";
 import DeviceLogsListing from "../pages/DeviceLogsListing";
 import FeedbackListing from "../pages/FeedbackListing";
 import AttendanceView from "../pages/AttendanceView";
+import JobOpenings from "../pages/JobOpenings";
+import UpcomingEvents from "../pages/UpcomingEvents";
+import InternOfWeek from "../pages/InternOfWeek";
 
 export const router = createBrowserRouter([
   {
@@ -326,6 +329,18 @@ export const router = createBrowserRouter([
       {
         path: "settings/eom",
         element: <EmployeeOfMonth />,
+      },
+      {
+        path: "settings/iow",
+        element: <InternOfWeek />,
+      },
+      {
+        path: "settings/job-openings",
+        element: <JobOpenings />,
+      },
+      {
+        path: "settings/upcoming-events",
+        element: <UpcomingEvents />,
       },
       {
         path: "settings/announcements",

@@ -163,7 +163,7 @@ export const sidebarNavigations = [
     path: "/settings",
     children: [
       { title: "Employee of the Month", icon: Trophy, path: "/settings/eom" },
-      { title: "Device Listing", icon: Monitor, path: "/settings/iow" },
+      { title: "Intern of the Week", icon: UserCheck, path: "/settings/iow" },
       { title: "Upcoming Events", icon: CalendarRange, path: "/settings/upcoming-events" },
       { title: "Job Openings", icon: Briefcase, path: "/settings/job-openings" },
       { title: "Announcements", icon: Megaphone, path: "/settings/announcements" },
