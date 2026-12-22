@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Search,
@@ -7,7 +7,7 @@ import {
   UsersRound,
   X,
   Mail,
-  Phone,
+  MessageCircle,
   BriefcaseBusiness,
   ChevronLeft,
   ChevronRight,
@@ -17,86 +17,12 @@ import {
 
 import EmployeeCard from "../components/EmployeeCard";
 import axiosInstance from "../api/axiosInstance";
-
-// Sample data: replace with your employee API response.
-const employees = [
-  {
-    id: 1,
-    name: "Krishna Chopra",
-    designation: "Software Engineer",
-    department: "Engineering",
-    email: "krishna.chopra@trigvent.com",
-    phone: "+91 9756674382",
-  },
-  {
-    id: 2,
-    name: "Rohan Singh",
-    designation: "Senior Software Engineer",
-    department: "Engineering",
-    email: "rohan.singh@trigvent.com",
-    phone: "+91 9792557870",
-  },
-  {
-    id: 3,
-    name: "Ananya Gupta",
-    designation: "Engineering Manager",
-    department: "Engineering",
-    email: "ananya.gupta@trigvent.com",
-    phone: "+91 9828441358",
-  },
-  {
-    id: 4,
-    name: "Aadhya Rao",
-    designation: "Product Designer",
-    department: "Design",
-    email: "aadhya.rao@trigvent.com",
-    phone: "+91 9864324845",
-  },
-  {
-    id: 5,
-    name: "Isha Rao",
-    designation: "UX Lead",
-    department: "Design",
-    email: "isha.rao@trigvent.com",
-    phone: "+91 9812345678",
-  },
-  {
-    id: 6,
-    name: "Meera Sharma",
-    designation: "HR Executive",
-    department: "HR",
-    email: "meera.sharma@trigvent.com",
-    phone: "+91 9876543210",
-  },
-  {
-    id: 7,
-    name: "Riya Das",
-    designation: "HR Manager",
-    department: "HR",
-    email: "riya.das@trigvent.com",
-    phone: "+91 9876501234",
-  },
-  {
-    id: 8,
-    name: "Kiara Joshi",
-    designation: "Sales Executive",
-    department: "Sales",
-    email: "kiara.joshi@trigvent.com",
-    phone: "+91 9876512340",
-  },
-];
-
-const departments = [
-  "All Departments",
-  "Engineering",
-  "Design",
-  "HR",
-  "Sales",
-  "Marketing",
-  "Finance",
-  "QA",
-  "Operations",
-];
+import { useDispatch, useSelector } from "react-redux";
+import { useToast } from "../components/ToastProvider";
+import {
+  fetchDepartments,
+  fetchDesignations,
+} from "../redux/actions/lookupActions";
 
 const relationName = (value) =>
   typeof value === "object" && value !== null
@@ -114,8 +40,9 @@ const normalizeEmployee = (item = {}) => ({
   ...item,
   id: field(item, ["id", "employee_id", "employeeId"]),
   name: field(item, ["name", "full_name", "employee_name"]) || "Unknown employee",
-  email: field(item, ["email", "company_email"]) || "",
-  phone: field(item, ["phone", "phone_number", "mobile", "contact_number"]) || "",
+  employeeCode: field(item, ["employee_code", "employeeCode"]) || "",
+  email: field(item, ["official_email", "email"]) || "",
+  skypeId: field(item, ["skype_id", "teams_id", "ms_teams_id"]) || "",
   avatar: field(item, ["avatar", "avatar_url", "profile_photo", "profile_photo_url", "image"]) || "",
   department: relationName(field(item, ["department", "department_details"])),
   designation: relationName(field(item, ["designation", "designation_details"])),
@@ -128,20 +55,8 @@ const employeeRows = (payload) => {
     payload?.data?.data,
     payload?.data,
   ];
-  const rows = candidates.find(Array.isArray) || [];
-  return rows.map(normalizeEmployee);
-};
-
-const normalizeOptions = (value) => {
-  const rows = Array.isArray(value)
-    ? value
-    : Array.isArray(value?.data)
-      ? value.data
-      : [];
-  return rows.map((item) => typeof item === "object"
-    ? { id: item.id ?? item.value, name: item.name || item.title || item.label }
-    : { id: item, name: String(item) })
-    .filter((item) => item.id !== undefined && item.name);
+  const rows = candidates.find(Array.isArray);
+  return Array.isArray(rows) ? rows.map(normalizeEmployee) : null;
 };
 
 const paginationData = (payload, fallbackPerPage) => {
@@ -157,6 +72,12 @@ const paginationData = (payload, fallbackPerPage) => {
 };
 
 export default function EmployeeDirectory() {
+  const dispatch = useDispatch();
+  const { showToast } = useToast();
+  const {
+    departments: departmentLookup,
+    designations: designationLookup,
+  } = useSelector((state) => state.lookups);
   const [search, setSearch] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [department, setDepartment] = useState("");
@@ -166,9 +87,7 @@ export default function EmployeeDirectory() {
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
   const [selectedEmployee, setSelectedEmployee] = useState(null);
-  const [directoryEmployees, setDirectoryEmployees] = useState(employees);
-  const [departmentOptions, setDepartmentOptions] = useState([]);
-  const [designationOptions, setDesignationOptions] = useState([]);
+  const [directoryEmployees, setDirectoryEmployees] = useState([]);
   const [pagination, setPagination] = useState({
     page: 1,
     perPage: 25,
@@ -194,18 +113,26 @@ export default function EmployeeDirectory() {
         },
       });
       const payload = response.data;
-      const container = payload?.data && !Array.isArray(payload.data) ? payload.data : payload;
-      setDirectoryEmployees(employeeRows(payload));
-      setDepartmentOptions(normalizeOptions(
-        container?.departments || container?.filters?.departments
-      ));
-      setDesignationOptions(normalizeOptions(
-        container?.designations || container?.filters?.designations
-      ));
+      if (payload?.success === false) {
+        throw new Error(payload.message || "Failed to load employees.");
+      }
+      const rows = employeeRows(payload);
+      if (!rows) {
+        throw new Error("The employee directory API returned an invalid response.");
+      }
+      setDirectoryEmployees(rows);
       setPagination(paginationData(payload, perPage));
     } catch (requestError) {
       setDirectoryEmployees([]);
-      setError(requestError.response?.data?.message || "Failed to load employees.");
+      const validationMessage = requestError.response?.data?.errors
+        ? Object.values(requestError.response.data.errors).flat().filter(Boolean).join(" ")
+        : "";
+      setError(
+        validationMessage ||
+          requestError.response?.data?.message ||
+          requestError.message ||
+          "Failed to load employees.",
+      );
     } finally {
       setLoading(false);
     }
@@ -217,6 +144,30 @@ export default function EmployeeDirectory() {
   }, [loadEmployees]);
 
   useEffect(() => {
+    dispatch(fetchDepartments())
+      .unwrap()
+      .catch((lookupError) => {
+        showToast({
+          type: "error",
+          title: "Unable to load departments",
+          message: typeof lookupError === "string" ? lookupError : "Failed to load department options.",
+        });
+      });
+  }, [dispatch, showToast]);
+
+  useEffect(() => {
+    dispatch(fetchDesignations({ departmentId: department || undefined }))
+      .unwrap()
+      .catch((lookupError) => {
+        showToast({
+          type: "error",
+          title: "Unable to load designations",
+          message: typeof lookupError === "string" ? lookupError : "Failed to load designation options.",
+        });
+      });
+  }, [department, dispatch, showToast]);
+
+  useEffect(() => {
     const timeoutId = window.setTimeout(() => {
       setSearch(searchInput.trim());
       setPage(1);
@@ -224,25 +175,8 @@ export default function EmployeeDirectory() {
     return () => window.clearTimeout(timeoutId);
   }, [searchInput]);
 
-  const currentDepartments = useMemo(() => {
-    if (departmentOptions.length) return departmentOptions;
-    const apiFallback = [...new Map(directoryEmployees.map((item) => [
-      item.department,
-      { id: item.department, name: item.department },
-    ])).values()].filter((item) => item.name);
-    const staticFallback = departments
-      .filter((name) => name !== "All Departments")
-      .map((name) => ({ id: name, name }));
-    return apiFallback.length ? apiFallback : staticFallback;
-  }, [departmentOptions, directoryEmployees]);
-
-  const currentDesignations = useMemo(() => {
-    if (designationOptions.length) return designationOptions;
-    return [...new Map(directoryEmployees.map((item) => [
-      item.designation,
-      { id: item.designation, name: item.designation },
-    ])).values()].filter((item) => item.name);
-  }, [designationOptions, directoryEmployees]);
+  const currentDepartments = departmentLookup.records;
+  const currentDesignations = designationLookup.records;
 
   return (
     <div className="min-h-screen bg-page px-4 pb-8
@@ -305,7 +239,7 @@ export default function EmployeeDirectory() {
               Total Employees
             </p>
             <p className="mt-1 text-2xl font-semibold text-brand-navy">
-              {pagination.total || employees.length}
+              {pagination.total}
             </p>
           </div>
         </div>
@@ -363,6 +297,7 @@ export default function EmployeeDirectory() {
 
             <input
               type="search"
+              maxLength={100}
               value={searchInput}
               onChange={(event) => setSearchInput(event.target.value)}
               placeholder="Search by name, designation, email..."
@@ -381,8 +316,10 @@ export default function EmployeeDirectory() {
               value={department}
               onChange={(event) => {
                 setDepartment(event.target.value);
+                setDesignation("");
                 setPage(1);
               }}
+              disabled={departmentLookup.loading}
               aria-label="Filter by department"
               className="h-12 min-w-0 rounded-xl border
                 border-border-default bg-white px-4 text-sm
@@ -390,7 +327,9 @@ export default function EmployeeDirectory() {
                 focus:border-brand-teal focus:ring-4
                 focus:ring-brand-teal/10 sm:min-w-[210px]"
             >
-              <option value="">All Departments</option>
+              <option value="">
+                {departmentLookup.loading ? "Loading departments..." : "All Departments"}
+              </option>
               {currentDepartments.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
@@ -404,10 +343,13 @@ export default function EmployeeDirectory() {
                 setDesignation(event.target.value);
                 setPage(1);
               }}
+              disabled={designationLookup.loading}
               aria-label="Filter by designation"
               className="h-12 min-w-0 rounded-xl border border-border-default bg-white px-4 text-sm text-text-secondary outline-none transition focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/10 sm:min-w-[210px]"
             >
-              <option value="">All Designations</option>
+              <option value="">
+                {designationLookup.loading ? "Loading designations..." : "All Designations"}
+              </option>
               {currentDesignations.map((item) => (
                 <option key={item.id} value={item.id}>{item.name}</option>
               ))}
@@ -425,7 +367,7 @@ export default function EmployeeDirectory() {
               <option value="name">Sort by name</option>
               <option value="designation">Sort by designation</option>
               <option value="department">Sort by department</option>
-              <option value="email">Sort by email</option>
+              <option value="employee_code">Sort by employee code</option>
             </select>
 
             <button
@@ -472,7 +414,7 @@ export default function EmployeeDirectory() {
             <span className="font-semibold text-text-secondary">
               {directoryEmployees.length}
             </span>{" "}
-            of {pagination.total || employees.length} employees
+            of {pagination.total} employees
           </p>
 
           <span className="inline-flex items-center gap-2
@@ -677,7 +619,7 @@ export default function EmployeeDirectory() {
                 <div className="flex items-start gap-3">
                   <Mail size={18} className="mt-0.5 text-brand-teal" />
                   <div className="min-w-0">
-                    <p className="text-xs text-neutral-400">Email address</p>
+                    <p className="text-xs text-neutral-400">Official email</p>
                     <p className="mt-1 break-all text-sm text-text-secondary">
                       {selectedEmployee.email || "Not available"}
                     </p>
@@ -685,11 +627,11 @@ export default function EmployeeDirectory() {
                 </div>
 
                 <div className="flex items-start gap-3">
-                  <Phone size={18} className="mt-0.5 text-brand-teal" />
+                  <MessageCircle size={18} className="mt-0.5 text-brand-teal" />
                   <div>
-                    <p className="text-xs text-neutral-400">Phone number</p>
+                    <p className="text-xs text-neutral-400">Teams / Skype ID</p>
                     <p className="mt-1 text-sm text-text-secondary">
-                      {selectedEmployee.phone || "Not available"}
+                      {selectedEmployee.skypeId || "Not available"}
                     </p>
                   </div>
                 </div>
@@ -702,7 +644,7 @@ export default function EmployeeDirectory() {
                   <div>
                     <p className="text-xs text-neutral-400">Employee ID</p>
                     <p className="mt-1 text-sm text-text-secondary">
-                      TRG-{String(selectedEmployee.id).padStart(4, "0")}
+                      {selectedEmployee.employeeCode || "Not available"}
                     </p>
                   </div>
                 </div>

@@ -1,7 +1,7 @@
 
 import {
   Mail,
-  Phone,
+  MessageCircle,
   ArrowUpRight,
   BriefcaseBusiness,
 } from "lucide-react";
@@ -24,7 +24,8 @@ export default function EmployeeCard({
     designation,
     department,
     email,
-    phone,
+    skypeId,
+    employeeCode,
     avatar,
   } = employee;
 
@@ -127,22 +128,21 @@ export default function EmployeeCard({
           </div>
 
           <div className="flex items-center gap-2.5">
-            <Phone
+            <MessageCircle
               size={16}
               className="shrink-0 text-neutral-400"
             />
 
-            {phone ? (
-              <a
-                href={`tel:${phone}`}
-                className="truncate text-sm text-neutral-600
-                transition-colors hover:text-brand-teal"
+            {skypeId ? (
+              <span
+                className="truncate text-sm text-neutral-600"
+                title={skypeId}
               >
-                {phone}
-              </a>
+                {skypeId}
+              </span>
             ) : (
               <span className="text-sm text-neutral-400">
-                Phone not available
+                Teams / Skype ID not available
               </span>
             )}
           </div>
@@ -153,7 +153,7 @@ export default function EmployeeCard({
           justify-between border-t border-border-light pt-4"
         >
           <span className="text-xs font-medium text-neutral-400">
-            ID: TRG-{String(id).padStart(4, "0")}
+            ID: {employeeCode || "Not available"}
           </span>
 
           <button
