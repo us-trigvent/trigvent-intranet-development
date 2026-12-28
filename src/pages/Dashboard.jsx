@@ -75,6 +75,30 @@ function formatDate(value, options = { day: "numeric", month: "short", year: "nu
   return date ? date.toLocaleDateString("en-GB", options) : "Date unavailable";
 }
 
+function htmlToPlainText(value) {
+  if (typeof value !== "string" || !/<\/?[a-z][\s\S]*?>/i.test(value)) {
+    return value || "";
+  }
+
+  const parsed = new DOMParser().parseFromString(value, "text/html");
+  const blockTags = new Set(["address", "article", "div", "li", "p", "section"]);
+  const collectText = (node) => {
+    if (node.nodeType === 3) return node.nodeValue || "";
+    if (node.nodeType !== 1) return "";
+
+    const tag = node.tagName.toLowerCase();
+    if (tag === "br") return "\n";
+
+    const content = Array.from(node.childNodes).map(collectText).join("");
+    return blockTags.has(tag) ? `\n${content}\n` : content;
+  };
+
+  return collectText(parsed.body)
+    .replace(/[ \t]*\n[ \t]*/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 function EmptyState({ icon: Icon, title, description }) {
   return (
     <div className="flex min-h-[112px] flex-col items-center justify-center rounded-xl border border-dashed border-border-default bg-surface-subtle/70 px-4 py-5 text-center">
@@ -288,7 +312,9 @@ function UpcomingEvents({ events, loading, error }) {
         <article key={event.id} className="py-4 first:pt-0 last:pb-0">
           <h3 className="text-sm font-semibold text-text-strong">{event.title}</h3>
           {event.description && (
-            <p className="mt-1 text-sm leading-5 text-neutral-500">{event.description}</p>
+            <p className="mt-1 whitespace-pre-line break-words text-sm leading-5 text-neutral-500">
+              {htmlToPlainText(event.description)}
+            </p>
           )}
           <p className="mt-2 flex items-center gap-2 text-xs font-medium text-brand-teal-dark">
             <CalendarClock size={14} />
