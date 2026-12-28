@@ -7,7 +7,7 @@ import { clearPasswordStatus } from "../redux/slices/authSlice";
 import trigventLogo from "../assets/trigvent-logo.png";
 import ChangePasswordDialog from "./ChangePasswordDialog";
 import { sidebarNavigations } from "../utils/sidebarnavigations";
-import { getVisibleNavigations } from "../utils/roleAccess";
+import { getVisibleNavigations, isAdminUser } from "../utils/roleAccess";
 import {
   ChevronDown,
   ChevronUp,
@@ -25,7 +25,19 @@ export default function Sidebar() {
     user,
     loading: loggingOut,
   } = useSelector((state) => state.auth);
-  const visibleNavigations = getVisibleNavigations(sidebarNavigations, user);
+  const navigations = isAdminUser(user)
+    ? sidebarNavigations
+    : sidebarNavigations.map((item) =>
+        item.title === "Leave Management"
+          ? {
+              ...item,
+              children: item.children.filter(
+                (child) => child.path === "/leaves/my-leaves",
+              ),
+            }
+          : item,
+      );
+  const visibleNavigations = getVisibleNavigations(navigations, user);
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const userName = user?.name || "Priya Sharma";

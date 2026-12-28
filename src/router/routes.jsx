@@ -69,6 +69,7 @@ import AttendanceView from "../pages/AttendanceView";
 import JobOpenings from "../pages/JobOpenings";
 import UpcomingEvents from "../pages/UpcomingEvents";
 import InternOfWeek from "../pages/InternOfWeek";
+import MyLeaves from "../pages/MyLeaves";
 
 export const router = createBrowserRouter([
   {
@@ -148,6 +149,10 @@ export const router = createBrowserRouter([
       {
         path: "leaves",
         element: <LeaveManagement />,
+      },
+      {
+        path: "leaves/my-leaves",
+        element: <MyLeaves />,
       },
       {
         path: "leaves/add",

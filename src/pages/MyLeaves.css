@@ -1,0 +1,176 @@
+.my-leaves-calendar .react-calendar {
+  width: 100%;
+  max-width: none;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+}
+
+.my-leaves-calendar__toolbar {
+  display: flex;
+  min-height: 3.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px solid var(--palette-border);
+  padding-bottom: 0.75rem;
+}
+
+.my-leaves-calendar__nav-button {
+  display: inline-flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--palette-border);
+  border-radius: 0.75rem;
+  background: white;
+  color: var(--palette-navy);
+}
+
+.my-leaves-calendar__nav-button:hover,
+.my-leaves-calendar__nav-button:focus {
+  background: color-mix(in srgb, var(--palette-brand) 8%, white);
+  outline: none;
+}
+
+.my-leaves-calendar .react-calendar__navigation {
+  display: none;
+}
+
+.my-leaves-calendar .react-calendar__navigation button {
+  min-width: 2.5rem;
+  border-radius: 0.75rem;
+  color: var(--palette-navy);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.my-leaves-calendar .react-calendar__navigation button:disabled {
+  background: transparent;
+}
+
+.my-leaves-calendar .react-calendar__navigation button:enabled:hover,
+.my-leaves-calendar .react-calendar__navigation button:enabled:focus {
+  background: color-mix(in srgb, var(--palette-brand) 10%, white);
+}
+
+.my-leaves-calendar .react-calendar__month-view__weekdays {
+  margin-bottom: 0.35rem;
+  color: var(--palette-neutral);
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.my-leaves-calendar .react-calendar__month-view__weekdays__weekday {
+  padding: 0.5rem 0.25rem;
+}
+
+.my-leaves-calendar .react-calendar__month-view__weekdays__weekday abbr {
+  text-decoration: none;
+}
+
+.my-leaves-calendar .react-calendar__tile {
+  display: flex;
+  min-height: 4.75rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.4rem;
+  padding: 0.55rem 0.25rem 0.35rem;
+  border: 1px solid var(--palette-border);
+  border-radius: 0;
+  color: var(--palette-navy);
+  font-size: 0.85rem;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.my-leaves-calendar .react-calendar__tile:enabled:hover,
+.my-leaves-calendar .react-calendar__tile:enabled:focus {
+  background: color-mix(in srgb, var(--palette-brand) 9%, white);
+}
+
+.my-leaves-calendar .react-calendar__month-view__days__day--neighboringMonth {
+  color: color-mix(in srgb, var(--palette-neutral) 60%, white);
+}
+
+.my-leaves-calendar .react-calendar__tile--now {
+  border-color: color-mix(in srgb, var(--palette-brand) 45%, white);
+  background: color-mix(in srgb, var(--palette-brand) 6%, white);
+  color: var(--palette-navy);
+}
+
+.my-leaves-calendar .react-calendar__tile--active,
+.my-leaves-calendar .react-calendar__tile--active:enabled:hover,
+.my-leaves-calendar .react-calendar__tile--active:enabled:focus {
+  background: color-mix(in srgb, var(--palette-brand) 7%, white);
+  color: var(--palette-navy);
+}
+
+.my-leaves-calendar__leaves {
+  width: 100%;
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.my-leaves-calendar__leave {
+  display: block;
+  width: 100%;
+  min-height: 1.25rem;
+  overflow: hidden;
+  border-radius: 0.25rem;
+  padding: 0.22rem 0.25rem 0.18rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 0.8rem;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.my-leaves-calendar__leave.is-approved {
+  background: #4caf50;
+  color: #183a1f;
+}
+
+.my-leaves-calendar__leave.is-pending {
+  background: #ffc800;
+  color: #6b4e00;
+}
+
+.my-leaves-calendar__leave.is-rejected {
+  background: #ef5350;
+  color: #6d1715;
+}
+
+.my-leaves-calendar__marker {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 9999px;
+}
+
+.my-leaves-calendar__marker.is-approved {
+  background: var(--palette-success);
+}
+
+.my-leaves-calendar__marker.is-pending {
+  background: var(--palette-warning);
+}
+
+.my-leaves-calendar__marker.is-rejected {
+  background: var(--palette-danger);
+}
+
+@media (max-width: 639px) {
+  .my-leaves-calendar .react-calendar__tile {
+    min-height: 3.75rem;
+    padding-top: 0.5rem;
+  }
+}

@@ -72,6 +72,7 @@ export const sidebarNavigations = [
     path: "/leaves",
     children: [
       { title: "Add Leaves", icon: CalendarDays, path: "/leaves/add" },
+      { title: "My Leaves", icon: CalendarRange, path: "/leaves/my-leaves" },
       { title: "Leaves Listing", icon: ClipboardList, path: "/leaves/listing" },
       { title: "Add Comp Off Credit", icon: CircleDollarSign, path: "/leaves/add-comp-off" },
       { title: "Comp Off Records", icon: FileClock, path: "/leaves/comp-off-records" },

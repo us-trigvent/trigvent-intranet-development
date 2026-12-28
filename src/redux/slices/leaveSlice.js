@@ -1,6 +1,7 @@
 import { createSlice } from "@reduxjs/toolkit";
 import {
   fetchAccruedLeaveLogs,
+  submitMyLeaveRequest,
   submitLeaveRequest,
 } from "../actions/leaveActions";
 
@@ -59,6 +60,21 @@ const leaveSlice = createSlice({
         state.submitting = false;
         state.submitError =
           action.payload || "Unable to submit the leave request.";
+      })
+      .addCase(submitMyLeaveRequest.pending, (state) => {
+        state.submitting = true;
+        state.submitError = null;
+        state.submitSuccess = null;
+      })
+      .addCase(submitMyLeaveRequest.fulfilled, (state, action) => {
+        state.submitting = false;
+        state.submitSuccess =
+          action.payload?.message || "Leave application submitted successfully.";
+      })
+      .addCase(submitMyLeaveRequest.rejected, (state, action) => {
+        state.submitting = false;
+        state.submitError =
+          action.payload || "Unable to submit the leave application.";
       });
   },
 });

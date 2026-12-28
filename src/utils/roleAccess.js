@@ -77,8 +77,16 @@ const getRoleId = (user) => {
   return roleIds[String(role || "").trim().toLowerCase()];
 };
 
+export const isAdminUser = (user) =>
+  user?.permissions?.isAdmin === true || getRoleId(user) === 0;
+
+export const isHrOrAdminUser = (user) =>
+  user?.permissions?.isHrOrAdmin === true ||
+  isAdminUser(user) ||
+  getRoleId(user) === 1;
+
 const isAllowedByRule = (user, rule) => {
-  if (user?.permissions?.isAdmin === true || getRoleId(user) === 0) {
+  if (isAdminUser(user)) {
     return true;
   }
 
