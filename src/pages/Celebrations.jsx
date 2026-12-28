@@ -10,6 +10,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import DataTable from "../components/common/DataTable";
+import Avatar from "../components/common/Avatar";
 import CreateCelebrationDialog from "../components/celebration/CreateCelebrationDialog";
 import DeleteConfirmationDialog from "../components/common/DeleteConfirmationDialog";
 import { useToast } from "../components/ToastProvider";
@@ -243,16 +244,14 @@ export default function Celebrations() {
       {
         field: "imageUrl",
         headerName: "Image",
-        render: (value, row) =>
-          value ? (
-            <img
-              src={value}
-              alt={`${row.name} celebration`}
-              className="mx-auto h-10 w-10 rounded-full object-cover"
-            />
-          ) : (
-            "—"
-          ),
+        render: (value, row) => (
+          <Avatar
+            src={value}
+            name={row.name}
+            alt={`${row.name} celebration`}
+            className="mx-auto h-10 w-10 rounded-full object-cover text-sm"
+          />
+        ),
       },
       { field: "name", headerName: "Name" },
       { field: "heading", headerName: "Heading" },

@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import Button from "../components/common/Button";
+import Avatar from "../components/common/Avatar";
 import { useToast } from "../components/ToastProvider";
 import {
   fetchOwnProfile,
@@ -130,7 +131,6 @@ export default function Profile() {
     readValue(displayed, ["name", "full_name"]) ||
     [displayed.first_name, displayed.last_name].filter(Boolean).join(" ") ||
     "N/A";
-  const firstInitial = fullName === "N/A" ? "?" : fullName.charAt(0).toUpperCase();
   const avatarUrl = readValue(displayed, ["avatar_url", "image_url", "image"]);
 
   const handleEdit = () => {
@@ -244,17 +244,12 @@ export default function Profile() {
             <section className="overflow-hidden rounded-2xl border border-border-default bg-white text-center shadow-sm">
               <div className="h-24 bg-linear-to-r from-brand-navy to-brand-teal-dark" />
               <div className="-mt-12 px-5 pb-6">
-                {avatarUrl ? (
-                  <img
-                    src={avatarUrl}
-                    alt={`${fullName} profile`}
-                    className="mx-auto h-24 w-24 rounded-full border-4 border-white object-cover"
-                  />
-                ) : (
-                  <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full border-4 border-white bg-brand-teal-soft text-3xl font-semibold text-brand-teal">
-                    {firstInitial}
-                  </div>
-                )}
+                <Avatar
+                  src={avatarUrl}
+                  name={fullName}
+                  alt={`${fullName} profile`}
+                  className="mx-auto h-24 w-24 rounded-full border-4 border-white object-cover text-3xl"
+                />
                 <h2 className="mt-3 flex items-center justify-center gap-1 text-xl font-semibold text-brand-navy">
                   {fullName}
                   <BadgeCheck size={18} className="text-brand-teal" />

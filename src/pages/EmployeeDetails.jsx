@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import Button from "../components/common/Button";
+import Avatar from "../components/common/Avatar";
 import { fetchEmployeeById } from "../redux/actions/employeeActions";
 
 const detailSections = [
@@ -129,15 +130,6 @@ const formatYesNo = (value) => {
   if (value === 1 || value === "1") return "Yes";
   return formatValue(value);
 };
-
-const initialsFor = (name) =>
-  name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase() || "E";
 
 function DetailSection({ title, icon: Icon, fields, employee }) {
   const availableFields = fields
@@ -267,17 +259,12 @@ export default function EmployeeDetails() {
             <section className="mb-6 overflow-hidden rounded-2xl border border-border-default/80 bg-white shadow-sm">
               <div className="h-1.5 bg-gradient-to-r from-brand-navy via-brand-teal to-brand-teal-light" />
               <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-7">
-                {avatar ? (
-                  <img
-                    src={avatar}
-                    alt=""
-                    className="h-20 w-20 shrink-0 rounded-2xl border border-border-light object-cover"
-                  />
-                ) : (
-                  <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-brand-teal-soft text-2xl font-semibold text-brand-teal-dark">
-                    {initialsFor(employeeName)}
-                  </div>
-                )}
+                <Avatar
+                  src={avatar}
+                  name={employeeName}
+                  alt=""
+                  className="h-20 w-20 rounded-2xl border border-border-light object-cover text-2xl"
+                />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-3">
                     <h2 className="text-xl font-semibold capitalize tracking-tight text-brand-navy sm:text-2xl">

@@ -7,7 +7,11 @@ import { clearPasswordStatus } from "../redux/slices/authSlice";
 import trigventLogo from "../assets/trigvent-logo.png";
 import ChangePasswordDialog from "./ChangePasswordDialog";
 import { sidebarNavigations } from "../utils/sidebarnavigations";
-import { getVisibleNavigations, isAdminUser } from "../utils/roleAccess";
+import {
+  getVisibleNavigations,
+  isAdminUser,
+  isEmployeeUser,
+} from "../utils/roleAccess";
 import {
   ChevronDown,
   ChevronUp,
@@ -15,6 +19,7 @@ import {
   X,
   LogOut,
   KeyRound,
+  ReceiptText,
 } from "lucide-react";
 
 export default function Sidebar() {
@@ -25,18 +30,30 @@ export default function Sidebar() {
     user,
     loading: loggingOut,
   } = useSelector((state) => state.auth);
+  const isEmployee = isEmployeeUser(user);
   const navigations = isAdminUser(user)
     ? sidebarNavigations
-    : sidebarNavigations.map((item) =>
-        item.title === "Leave Management"
-          ? {
-              ...item,
-              children: item.children.filter(
-                (child) => child.path === "/leaves/my-leaves",
-              ),
-            }
-          : item,
-      );
+    : sidebarNavigations
+        .filter((item) => !(isEmployee && item.title === "Financial"))
+        .map((item) =>
+          item.title === "Leave Management"
+            ? {
+                ...item,
+                children: [
+                  ...item.children.filter(
+                    (child) => child.path === "/leaves/my-leaves",
+                  ),
+                  ...(isEmployee
+                    ? [{
+                        title: "Pay Slips",
+                        icon: ReceiptText,
+                        path: "/leaves/pay-slips",
+                      }]
+                    : []),
+                ],
+              }
+            : item,
+        );
   const visibleNavigations = getVisibleNavigations(navigations, user);
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);

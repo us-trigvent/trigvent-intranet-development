@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSelector } from "react-redux";
 import axiosInstance from "../api/axiosInstance";
 import DashboardCard from "../components/DashboardCard";
 import SummaryCard from "../components/SummaryCard";
+import Avatar from "../components/common/Avatar";
+import { isEmployeeUser } from "../utils/roleAccess";
 import {
   BriefcaseBusiness,
   Cake,
@@ -39,6 +42,11 @@ const counterIcons = {
 };
 
 const counterColors = ["teal", "amber", "violet", "rose"];
+const employeeHiddenCounters = new Set([
+  "assigned_tasks",
+  "active_employees",
+  "active_interns",
+]);
 
 function getRows(payload) {
   if (Array.isArray(payload?.data)) return payload.data;
@@ -124,17 +132,12 @@ function LeaveList({ leaves }) {
             className="flex flex-col gap-4 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
           >
             <div className="flex items-center gap-3">
-              {leave.employee?.avatar_url ? (
-                <img
-                  src={leave.employee.avatar_url}
-                  alt=""
-                  className="h-11 w-11 shrink-0 rounded-full object-cover"
-                />
-              ) : (
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-teal-soft text-sm font-semibold text-brand-teal-dark">
-                  {name.slice(0, 2).toUpperCase()}
-                </div>
-              )}
+              <Avatar
+                src={leave.employee?.avatar_url}
+                name={name}
+                alt=""
+                className="h-11 w-11 rounded-full object-cover text-sm"
+              />
               <div>
                 <p className="text-sm font-semibold text-text-strong">{name}</p>
                 {leave.department && (
@@ -331,17 +334,12 @@ function CelebrationList({ celebrations, loading, error, emptyTitle, emptyDescri
           key={celebration.id ?? `${celebration.name}-${celebration.celebration_date}`}
           className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
         >
-          {celebration.image_url ? (
-            <img
-              src={celebration.image_url}
-              alt=""
-              className="h-10 w-10 rounded-full object-cover"
-            />
-          ) : (
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-teal-soft text-sm font-semibold text-brand-teal-dark">
-              {(celebration.name || "?").slice(0, 2).toUpperCase()}
-            </div>
-          )}
+          <Avatar
+            src={celebration.image_url}
+            name={celebration.name}
+            alt=""
+            className="h-10 w-10 rounded-full object-cover text-sm"
+          />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-text-strong">
               {celebration.name || "Employee"}
@@ -360,6 +358,8 @@ function CelebrationList({ celebrations, loading, error, emptyTitle, emptyDescri
 }
 
 export default function Dashboard() {
+  const user = useSelector((state) => state.auth.user);
+  const isEmployee = isEmployeeUser(user);
   const [data, setData] = useState({
     summary: undefined,
     events: undefined,
@@ -475,7 +475,9 @@ export default function Dashboard() {
     },
   ];
 
-  const counters = Object.entries(data.summary?.counters || {});
+  const counters = Object.entries(data.summary?.counters || {}).filter(
+    ([key]) => !isEmployee || !employeeHiddenCounters.has(key),
+  );
   const stats = counters.length
     ? counters.map(([key, value], index) => ({
       title: key.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase()),

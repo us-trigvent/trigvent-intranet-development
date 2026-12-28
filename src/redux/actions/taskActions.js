@@ -130,9 +130,14 @@ export const createTask = createAsyncThunk(
     try {
       const response = await axiosInstance.post("/tasks", taskData);
       const payload = response.data;
+      const validationMessage = payload?.errors
+        ? Object.values(payload.errors).flat().filter(Boolean).join(" ")
+        : "";
 
       if (payload?.success === false) {
-        return rejectWithValue(payload.message || "Failed to add task.");
+        return rejectWithValue(
+          validationMessage || payload.message || "Failed to add task."
+        );
       }
 
       return payload;
@@ -143,8 +148,8 @@ export const createTask = createAsyncThunk(
         : "";
 
       return rejectWithValue(
-        responseData?.message ||
-          validationMessage ||
+        validationMessage ||
+          responseData?.message ||
           error.message ||
           "Failed to add task."
       );

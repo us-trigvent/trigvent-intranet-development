@@ -268,6 +268,10 @@ export const router = createBrowserRouter([
         element: <PaySlips />,
       },
       {
+        path: "leaves/pay-slips",
+        element: <PaySlips />,
+      },
+      {
         path: "trainee/add-trainee",
         element: <AddTrainee />,
       },

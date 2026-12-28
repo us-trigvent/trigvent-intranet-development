@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   BriefcaseBusiness,
 } from "lucide-react";
+import Avatar from "./common/Avatar";
 
 const avatarColors = [
   "bg-brand-teal-light-soft text-brand-teal-dark",
@@ -29,14 +30,6 @@ export default function EmployeeCard({
     avatar,
   } = employee;
 
-  const initials = name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase();
-
   const avatarStyle =
     avatarColors[(Number(id) || 0) % avatarColors.length];
 
@@ -56,22 +49,12 @@ export default function EmployeeCard({
       <div className="p-5">
         {/* Employee identity */}
         <div className="flex items-start gap-3">
-          {avatar ? (
-            <img
-              src={avatar}
-              alt={name}
-              className="h-14 w-14 shrink-0 rounded-2xl
-              border border-border-light object-cover"
-            />
-          ) : (
-            <div
-              className={`flex h-14 w-14 shrink-0
-              items-center justify-center rounded-2xl
-              text-lg font-semibold ${avatarStyle}`}
-            >
-              {initials}
-            </div>
-          )}
+          <Avatar
+            src={avatar}
+            name={name}
+            className="h-14 w-14 rounded-2xl border border-border-light object-cover text-lg"
+            fallbackClassName={avatarStyle}
+          />
 
           <div className="min-w-0 flex-1 pt-0.5">
             <h3

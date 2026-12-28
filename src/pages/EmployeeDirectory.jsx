@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import EmployeeCard from "../components/EmployeeCard";
+import Avatar from "../components/common/Avatar";
 import axiosInstance from "../api/axiosInstance";
 import { useDispatch, useSelector } from "react-redux";
 import { useToast } from "../components/ToastProvider";
@@ -576,26 +577,11 @@ export default function EmployeeDirectory() {
 
             <div className="p-6">
               <div className="flex flex-col items-center text-center">
-                {selectedEmployee.avatar ? (
-                  <img
-                    src={selectedEmployee.avatar}
-                    alt={selectedEmployee.name}
-                    className="h-20 w-20 rounded-2xl object-cover"
-                  />
-                ) : (
-                  <div className="flex h-20 w-20 items-center
-                    justify-center rounded-2xl bg-brand-teal-soft
-                    text-2xl font-semibold text-brand-teal-dark"
-                  >
-                    {selectedEmployee.name
-                      .split(" ")
-                      .filter(Boolean)
-                      .slice(0, 2)
-                      .map((part) => part[0])
-                      .join("")
-                      .toUpperCase()}
-                  </div>
-                )}
+                <Avatar
+                  src={selectedEmployee.avatar}
+                  name={selectedEmployee.name}
+                  className="h-20 w-20 rounded-2xl object-cover text-2xl"
+                />
 
                 <h3 className="mt-4 text-xl font-semibold text-brand-navy">
                   {selectedEmployee.name}

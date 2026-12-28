@@ -6,7 +6,7 @@ export const fetchProjectOptions = createAsyncThunk(
   "projects/fetchOptions",
   async (params = {}, { rejectWithValue }) => {
     try {
-      const response = await axiosInstance.get("/projects", { params });
+      const response = await axiosInstance.get("/lookups/projects", { params });
       const payload = response.data;
 
       if (payload?.success === false) {

@@ -2,6 +2,10 @@ import { matchPath } from "react-router-dom";
 
 const accessRules = [
   {
+    paths: ["/settings", "/settings/*"],
+    roles: [0, 1, 3],
+  },
+  {
     paths: [
       "/hr/add-to-blacklist",
       "/hr/add-to-blacklist/:id",
@@ -30,6 +34,22 @@ const accessRules = [
   },
   {
     paths: [
+      "/financial/add-loan",
+      "/financial/loan-listings",
+    ],
+    permission: "isHrOrAdmin",
+    roles: [0, 1],
+  },
+  {
+    paths: ["/financial/pay-slips"],
+    roles: [0, 1, 3],
+  },
+  {
+    paths: ["/leaves/pay-slips"],
+    roles: [2],
+  },
+  {
+    paths: [
       "/hr/*",
       "/leaves/listing",
       "/leaves/add-comp-off",
@@ -46,8 +66,6 @@ const accessRules = [
       "/projects/*",
       "/tasks",
       "/tasks/listing",
-      "/tasks/add",
-      "/tasks/request",
       "/tasks/reports",
       "/trainee/*",
       "/feedback/*",
@@ -56,6 +74,10 @@ const accessRules = [
     ],
     permission: "isHrOrAdminOrManager",
     roles: [0, 1, 3],
+  },
+  {
+    paths: ["/tasks/add", "/tasks/my", "/tasks/request"],
+    roles: [0, 1, 2, 3],
   },
 ];
 
@@ -79,6 +101,8 @@ const getRoleId = (user) => {
 
 export const isAdminUser = (user) =>
   user?.permissions?.isAdmin === true || getRoleId(user) === 0;
+
+export const isEmployeeUser = (user) => getRoleId(user) === 2;
 
 export const isHrOrAdminUser = (user) =>
   user?.permissions?.isHrOrAdmin === true ||

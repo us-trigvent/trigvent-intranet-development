@@ -62,25 +62,27 @@ const readName = (value) => {
 
 const formatDate = (value) => {
   if (!value) return "—";
-  const date = new Date(`${String(value).slice(0, 10)}T00:00:00`);
+  const dateValue = String(value).slice(0, 10);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(dateValue)
+    ? new Date(`${dateValue}T00:00:00`)
+    : new Date(value);
   return Number.isNaN(date.getTime())
     ? String(value)
     : date.toLocaleDateString("en-GB").replaceAll("/", "-");
 };
 
 const formatTime = (task) => {
-  if (task.time !== undefined && task.time !== null && task.time !== "") {
-    if (typeof task.time === "string" && task.time.includes(":")) {
-      return task.time;
-    }
-    const minutes = Number(task.time);
-    if (!Number.isNaN(minutes)) {
-      return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
-    }
-    return String(task.time);
-  }
+  const formatted =
+    task.formatted_time ??
+    (task.time && typeof task.time === "object" ? task.time.formatted : undefined);
+  if (formatted) return String(formatted);
 
-  const minutes = Number(task.minutes);
+  const rawTime = task.time && typeof task.time === "object"
+    ? task.time.minutes
+    : task.time;
+  if (typeof rawTime === "string" && rawTime.includes(":")) return rawTime;
+
+  const minutes = Number(task.minutes ?? rawTime);
   if (!Number.isNaN(minutes)) {
     return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
   }
@@ -233,14 +235,24 @@ export default function TaskList({ scope = "all" }) {
 
   const rows = useMemo(
     () =>
-      tasks.map((task, index) => ({
+      tasks.map((task, index) => {
+        const taskType = String(
+          task.type || task.task_type || task.record_type || "—",
+        );
+        return {
         id: task.id ?? task.task_id ?? `${page}-${index}`,
         date: task.date || task.task_date,
-        taskType: task.type || task.task_type || "—",
+        taskType: taskType === "—"
+          ? taskType
+          : `${taskType.charAt(0).toUpperCase()}${taskType.slice(1)}`,
         time: formatTime(task),
         timeMinutes:
           task.minutes ??
-          (typeof task.time === "number" ? task.time : undefined),
+          (task.time && typeof task.time === "object"
+            ? task.time.minutes
+            : typeof task.time === "number"
+              ? task.time
+              : undefined),
         project: readName(task.project || task.project_name),
         projectId:
           task.project_id ??
@@ -251,7 +263,8 @@ export default function TaskList({ scope = "all" }) {
           task.employee || task.employee_name || task.user,
         ),
         description: task.description || task.task_description || "—",
-      })),
+        };
+      }),
     [page, tasks],
   );
 
