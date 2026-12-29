@@ -24,6 +24,7 @@ import {
   fetchDepartments,
   fetchDesignations,
 } from "../redux/actions/lookupActions";
+import { isAdminUser, isHrUser } from "../utils/roleAccess";
 
 const relationName = (value) =>
   typeof value === "object" && value !== null
@@ -75,6 +76,8 @@ const paginationData = (payload, fallbackPerPage) => {
 export default function EmployeeDirectory() {
   const dispatch = useDispatch();
   const { showToast } = useToast();
+  const user = useSelector((state) => state.auth.user);
+  const canAddEmployees = isAdminUser(user) || isHrUser(user);
   const {
     departments: departmentLookup,
     designations: designationLookup,
@@ -209,18 +212,20 @@ export default function EmployeeDirectory() {
           </p>
         </div>
 
-        <Link
-          to="/hr/add-employee"
-          className="inline-flex w-fit items-center
-            justify-center gap-2 rounded-xl bg-brand-teal
-            px-4 py-3 text-sm font-semibold text-white
-            shadow-sm transition-colors hover:bg-brand-teal-dark
-            focus:outline-none focus:ring-2
-            focus:ring-brand-teal focus:ring-offset-2"
-        >
-          <UserPlus size={18} />
-          Add Employee
-        </Link>
+        {canAddEmployees && (
+          <Link
+            to="/hr/add-employee"
+            className="inline-flex w-fit items-center
+              justify-center gap-2 rounded-xl bg-brand-teal
+              px-4 py-3 text-sm font-semibold text-white
+              shadow-sm transition-colors hover:bg-brand-teal-dark
+              focus:outline-none focus:ring-2
+              focus:ring-brand-teal focus:ring-offset-2"
+          >
+            <UserPlus size={18} />
+            Add Employee
+          </Link>
+        )}
       </header>
 
       {/* Directory Summary */}

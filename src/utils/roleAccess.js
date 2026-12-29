@@ -58,6 +58,12 @@ const accessRules = [
     roles: [2],
   },
   {
+    paths: ["/trainee/*"],
+    permission: "isHrOrAdminOrManager",
+    roles: [0, 1, 3],
+    allowTrainers: true,
+  },
+  {
     paths: [
       "/hr/*",
       "/leaves/listing",
@@ -76,7 +82,6 @@ const accessRules = [
       "/tasks",
       "/tasks/listing",
       "/tasks/reports",
-      "/trainee/*",
       "/feedback/*",
       "/settings/eom",
       "/settings/iow",
@@ -115,6 +120,11 @@ export const isHrUser = (user) => getRoleId(user) === 1;
 
 export const isEmployeeUser = (user) => getRoleId(user) === 2;
 
+export const isTrainerUser = (user) => {
+  const value = user?.is_trainer ?? user?.isTrainer;
+  return value === true || value === 1 || ["1", "true"].includes(String(value).toLowerCase());
+};
+
 export const isHrOrAdminUser = (user) =>
   user?.permissions?.isHrOrAdmin === true ||
   isAdminUser(user) ||
@@ -122,6 +132,10 @@ export const isHrOrAdminUser = (user) =>
 
 const isAllowedByRule = (user, rule) => {
   if (isAdminUser(user)) {
+    return true;
+  }
+
+  if (rule.allowTrainers && isTrainerUser(user)) {
     return true;
   }
 
