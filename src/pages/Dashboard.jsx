@@ -4,7 +4,7 @@ import axiosInstance from "../api/axiosInstance";
 import DashboardCard from "../components/DashboardCard";
 import SummaryCard from "../components/SummaryCard";
 import Avatar from "../components/common/Avatar";
-import { isEmployeeUser } from "../utils/roleAccess";
+import { isEmployeeUser, isHrUser } from "../utils/roleAccess";
 import {
   BriefcaseBusiness,
   Cake,
@@ -386,6 +386,7 @@ function CelebrationList({ celebrations, loading, error, emptyTitle, emptyDescri
 export default function Dashboard() {
   const user = useSelector((state) => state.auth.user);
   const isEmployee = isEmployeeUser(user);
+  const isHr = isHrUser(user);
   const [data, setData] = useState({
     summary: undefined,
     events: undefined,
@@ -502,7 +503,9 @@ export default function Dashboard() {
   ];
 
   const counters = Object.entries(data.summary?.counters || {}).filter(
-    ([key]) => !isEmployee || !employeeHiddenCounters.has(key),
+    ([key]) =>
+      (!isEmployee || !employeeHiddenCounters.has(key)) &&
+      !(isHr && key === "active_projects"),
   );
   const stats = counters.length
     ? counters.map(([key, value], index) => ({

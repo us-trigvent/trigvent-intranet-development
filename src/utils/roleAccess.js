@@ -2,6 +2,15 @@ import { matchPath } from "react-router-dom";
 
 const accessRules = [
   {
+    paths: [
+      "/projects",
+      "/projects/listing",
+      "/projects/add",
+      "/projects/edit/:projectId",
+    ],
+    roles: [0, 3],
+  },
+  {
     paths: ["/settings", "/settings/*"],
     roles: [0, 1, 3],
   },
@@ -101,6 +110,8 @@ const getRoleId = (user) => {
 
 export const isAdminUser = (user) =>
   user?.permissions?.isAdmin === true || getRoleId(user) === 0;
+
+export const isHrUser = (user) => getRoleId(user) === 1;
 
 export const isEmployeeUser = (user) => getRoleId(user) === 2;
 

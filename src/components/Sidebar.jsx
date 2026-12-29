@@ -11,6 +11,7 @@ import {
   getVisibleNavigations,
   isAdminUser,
   isEmployeeUser,
+  isHrUser,
 } from "../utils/roleAccess";
 import {
   ChevronDown,
@@ -31,12 +32,13 @@ export default function Sidebar() {
     loading: loggingOut,
   } = useSelector((state) => state.auth);
   const isEmployee = isEmployeeUser(user);
+  const isHr = isHrUser(user);
   const navigations = isAdminUser(user)
     ? sidebarNavigations
     : sidebarNavigations
         .filter((item) => !(isEmployee && item.title === "Financial"))
         .map((item) =>
-          item.title === "Leave Management"
+          item.title === "Leave Management" && !isHr
             ? {
                 ...item,
                 children: [
