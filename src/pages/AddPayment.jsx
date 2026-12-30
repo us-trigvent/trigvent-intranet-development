@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import { CalendarDays, CheckCircle2, CreditCard, Save, UserRound, UsersRound } from "lucide-react";
-import { fetchEmployees } from "../redux/actions/employeeActions";
+import { fetchPaymentReceivers } from "../redux/actions/lookupActions";
 import {
   createTrainingPayment,
   fetchTrainees,
@@ -55,7 +55,9 @@ export default function AddPayment() {
   const navigate = useNavigate();
   const { paymentId } = useParams();
   const { showToast } = useToast();
-  const { records: employeeRecords = [] } = useSelector((state) => state.employees);
+  const { records: paymentReceivers = [] } = useSelector(
+    (state) => state.lookups.paymentReceivers
+  );
   const [form, setForm] = useState(initialForm);
   const [trainees, setTrainees] = useState([]);
   const [errors, setErrors] = useState({});
@@ -67,9 +69,9 @@ export default function AddPayment() {
       .unwrap()
       .then((response) => setTrainees(getTrainingRecords(response, { page: 1, per_page: 100 }).records))
       .catch((error) => showToast({ type: "error", title: "Unable to load trainees", message: typeof error === "string" ? error : "Failed to load trainees." }));
-    dispatch(fetchEmployees({ page: 1, per_page: 100 }))
+    dispatch(fetchPaymentReceivers())
       .unwrap()
-      .catch((error) => showToast({ type: "error", title: "Unable to load employees", message: typeof error === "string" ? error : "Failed to load employees." }));
+      .catch((error) => showToast({ type: "error", title: "Unable to load payment receivers", message: typeof error === "string" ? error : "Failed to load payment receivers." }));
 
     if (paymentId) {
       queueMicrotask(() => setLoading(true));
@@ -162,8 +164,6 @@ export default function AddPayment() {
     }
   };
 
-  const employees = Array.isArray(employeeRecords) ? employeeRecords : [];
-
   return (
     <div className="min-h-screen bg-page px-4 pb-8 pt-20 sm:px-6 lg:px-8 lg:pt-8">
       <header className="mb-6">
@@ -192,7 +192,7 @@ export default function AddPayment() {
               <div className="relative"><CalendarDays size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" /><input id="date" type="date" max={today()} value={form.date} onChange={(event) => updateField("date", event.target.value)} className={`${inputClass} pl-10`} /></div>
             </Field>
             <Field label="Payment Mode" name="mode" required error={errors.mode}><select id="mode" value={form.mode} onChange={(event) => updateField("mode", event.target.value)} className={inputClass}><option value="">Select Mode</option><option value="1">Online</option><option value="2">Offline</option></select></Field>
-            <Field label="Received By" name="receivedBy"><div className="relative"><UsersRound size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" /><select id="receivedBy" value={form.receivedBy} onChange={(event) => updateField("receivedBy", event.target.value)} className={`${inputClass} pl-10`}><option value="">Not specified</option>{employees.map((employee) => <option key={employee.id ?? employee.employee_id} value={employee.id ?? employee.employee_id}>{employee.name || employee.full_name || employee.employee_name}</option>)}</select></div></Field>
+            <Field label="Received By" name="receivedBy"><div className="relative"><UsersRound size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" /><select id="receivedBy" value={form.receivedBy} onChange={(event) => updateField("receivedBy", event.target.value)} className={`${inputClass} pl-10`}><option value="">Not specified</option>{paymentReceivers.map((receiver) => <option key={receiver.id} value={receiver.id}>{receiver.name}</option>)}</select></div></Field>
             {!paymentId && <Field label="Submit To Admin" name="submittedToAdmin"><select id="submittedToAdmin" value={form.submittedToAdmin} onChange={(event) => updateField("submittedToAdmin", event.target.value)} className={inputClass}><option value="No">No</option><option value="Yes">Yes</option></select></Field>}
           </div>
 

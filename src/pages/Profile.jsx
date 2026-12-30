@@ -5,7 +5,10 @@ import {
   BriefcaseBusiness,
   Building2,
   CalendarDays,
+  CreditCard,
+  Landmark,
   Loader2,
+  Link as LinkIcon,
   Mail,
   MapPin,
   Phone,
@@ -41,6 +44,18 @@ const displayValue = (value) => {
     return value.name || value.label || value.title || value.value || "N/A";
   }
   return value || "N/A";
+};
+
+const formatDate = (value) => {
+  if (!value) return "N/A";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? displayValue(value)
+    : date.toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      });
 };
 
 const getFormValues = (profile) => ({
@@ -132,6 +147,10 @@ export default function Profile() {
     [displayed.first_name, displayed.last_name].filter(Boolean).join(" ") ||
     "N/A";
   const avatarUrl = readValue(displayed, ["avatar_url", "image_url", "image"]);
+  const roleValue = String(
+    readValue(displayed, ["role_label", "role"]) ?? ""
+  ).trim().toLowerCase();
+  const isEmployee = roleValue === "employee" || roleValue === "2";
 
   const handleEdit = () => {
     setForm(getFormValues(displayed));
@@ -239,6 +258,116 @@ export default function Profile() {
           Loading profile...
         </div>
       ) : profile ? (
+        isEmployee ? (
+          <main className="grid gap-4 xl:grid-cols-[minmax(300px,1fr)_minmax(0,2.1fr)]">
+            <aside className="space-y-4">
+              <section className="overflow-hidden rounded-xl border border-border-default bg-white p-4 text-center shadow-sm">
+                <Avatar
+                  src={avatarUrl}
+                  name={fullName}
+                  alt={`${fullName} profile`}
+                  className="mx-auto h-16 w-16 rounded-full bg-linear-to-br from-brand-teal to-blue-600 text-xl"
+                />
+                <h2 className="mt-2 text-base font-semibold text-brand-navy">{fullName}</h2>
+                <p className="text-xs text-neutral-500">
+                  {displayValue(readValue(displayed, ["designation", "designation_name"]))}
+                </p>
+                <p className="mt-2 flex items-center justify-center gap-1 text-xs text-neutral-500">
+                  <MapPin size={13} /> {displayValue(displayed.address)}
+                </p>
+                <div className="mt-4 grid grid-cols-2 gap-1.5">
+                  <div className="rounded-lg bg-blue-500 px-3 py-2.5 text-white">
+                    <div className="text-lg font-semibold">{new Date().toLocaleString(undefined, { month: "short" })}</div>
+                    <div className="text-[10px]">Current Month</div>
+                  </div>
+                  <div className="rounded-lg bg-blue-500 px-3 py-2.5 text-white">
+                    <div className="text-lg font-semibold">{new Date().getFullYear()}</div>
+                    <div className="text-[10px]">Current Year</div>
+                  </div>
+                </div>
+              </section>
+
+              <section className="rounded-xl border border-border-default bg-white p-4 shadow-sm">
+                <h2 className="mb-2 flex items-center gap-2 border-b border-border-light pb-2 text-sm font-medium text-brand-navy">
+                  <CreditCard size={16} className="text-brand-teal" /> Bank Details
+                </h2>
+                <div className="space-y-1.5">
+                  <Detail label="Acc. Name" value={displayed.bank_account_name} />
+                  <Detail label="Bank Name" value={displayed.bank_name} icon={Landmark} />
+                  <Detail label="Acc. No." value={displayed.bank_account_number} />
+                  <Detail label="IFSC Code" value={displayed.bank_ifsc_code} />
+                </div>
+              </section>
+
+              <section className="rounded-xl border border-border-default bg-white p-4 shadow-sm">
+                <h2 className="mb-2 flex items-center gap-2 border-b border-border-light pb-2 text-sm font-medium text-brand-navy">
+                  <LinkIcon size={16} className="text-brand-teal" /> Social Links
+                </h2>
+                <Detail label="LinkedIn" value={displayed.linkedin_profile} icon={LinkIcon} />
+              </section>
+            </aside>
+
+            <form onSubmit={handleSubmit} className="overflow-hidden rounded-xl border border-border-default bg-white shadow-sm">
+              <div className="bg-blue-500 px-4 py-3 text-white">
+                <h2 className="text-base font-semibold">Personal Details</h2>
+                <p className="text-[11px] text-blue-50">Manage your personal information and preferences</p>
+              </div>
+              <div className="grid gap-x-5 gap-y-5 p-4 md:grid-cols-2">
+                <section>
+                  <h3 className="mb-2 border-b border-border-light pb-2 text-sm font-medium text-brand-navy">Basic Information</h3>
+                  <div className="space-y-1">
+                    <Detail label="Full Name" value={fullName} />
+                    <Detail label="Father Name" value={displayed.father_name} />
+                    <Detail label="Date of Birth" value={formatDate(readValue(displayed, ["dob", "date_of_birth"]))} />
+                    <Detail label="Gender" value={displayed.gender} />
+                  </div>
+                </section>
+                <section>
+                  <h3 className="mb-2 border-b border-border-light pb-2 text-sm font-medium text-brand-navy">Contact Information</h3>
+                  <div className="space-y-1">
+                    <Detail label="Personal Email" value={readValue(displayed, ["personal_email_address", "personal_email"])} />
+                    <Detail label="Official Email" value={readValue(displayed, ["official_email_address", "official_email", "email"])} />
+                    <Detail label="Mobile Number" value={readValue(displayed, ["mobile_no", "mobile_number", "mobile", "phone"])} />
+                    <Detail label="Alternate Number" value={readValue(displayed, ["alternate_no", "alternate_number"])} />
+                  </div>
+                </section>
+                <section className="md:col-span-2">
+                  <h3 className="mb-2 border-b border-border-light pb-2 text-sm font-medium text-brand-navy">Address Information</h3>
+                  <div className="grid gap-1 sm:grid-cols-2">
+                    <Detail label="State" value={displayed.state} />
+                    <Detail label="City" value={displayed.city} />
+                    <div className="sm:col-span-2"><Detail label="Address" value={displayed.address} /></div>
+                  </div>
+                </section>
+                <section className="md:col-span-2">
+                  <h3 className="mb-2 border-b border-border-light pb-2 text-sm font-medium text-brand-navy">Professional Information</h3>
+                  <div className="grid gap-1 sm:grid-cols-2 xl:grid-cols-4">
+                    <Detail label="Department" value={displayed.department} />
+                    <Detail label="Designation" value={displayed.designation} />
+                    <Detail label="Joining Date" value={formatDate(readValue(displayed, ["joining_date", "joiningDate"]))} />
+                    <Detail label="Employee Code" value={readValue(displayed, ["employee_code", "employeeCode"])} />
+                  </div>
+                </section>
+              </div>
+              {editing && (
+                <div className="space-y-3 border-t border-border-light p-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="text-xs font-medium text-neutral-500">Personal Email<input type="email" name="personalEmailAddress" value={form.personalEmailAddress} onChange={handleChange} className={`${inputClass} mt-1.5`} /></label>
+                    <label className="text-xs font-medium text-neutral-500">Alternate Number<input type="tel" name="alternateNumber" value={form.alternateNumber} onChange={handleChange} className={`${inputClass} mt-1.5`} /></label>
+                    <label className="text-xs font-medium text-neutral-500">LinkedIn Profile<input type="url" name="linkedinProfile" value={form.linkedinProfile} onChange={handleChange} className={`${inputClass} mt-1.5`} /></label>
+                    <label className="text-xs font-medium text-neutral-500">Profile Image<input type="file" name="image" accept="image/jpeg,image/png,image/webp" onChange={handleChange} className={`${inputClass} mt-1.5`} /></label>
+                  </div>
+                  {form.image && <p className="text-xs text-neutral-500">Selected image: {form.image.name}</p>}
+                  {formError && <p className="text-sm text-danger" role="alert">{formError}</p>}
+                  <div className="flex justify-end gap-3">
+                    <Button type="button" variant="outline" onClick={handleCancel} disabled={saving}><X size={16} />Cancel</Button>
+                    <Button type="submit" disabled={saving}>{saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}{saving ? "Saving..." : "Save Changes"}</Button>
+                  </div>
+                </div>
+              )}
+            </form>
+          </main>
+        ) : (
         <main className="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
           <aside className="space-y-5">
             <section className="overflow-hidden rounded-2xl border border-border-default bg-white text-center shadow-sm">
@@ -469,6 +598,7 @@ export default function Profile() {
             )}
           </form>
         </main>
+        )
       ) : (
         <div className="rounded-xl border border-border-default bg-white p-5 text-sm text-neutral-500">
           Profile information is unavailable.

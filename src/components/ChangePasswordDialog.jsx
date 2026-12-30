@@ -6,9 +6,11 @@ import { Eye, EyeOff, KeyRound } from "lucide-react";
 import { changePassword } from "../redux/actions/authActions";
 import { clearPasswordStatus } from "../redux/slices/authSlice";
 import { changePasswordValidationSchema } from "../validations/authValidation";
+import { useToast } from "./ToastProvider";
 
 export default function ChangePasswordDialog({ open, onClose }) {
   const dispatch = useDispatch();
+  const { showToast } = useToast();
   const { passwordLoading, passwordError, passwordSuccess } = useSelector(
     (state) => state.auth
   );
@@ -30,6 +32,21 @@ export default function ChangePasswordDialog({ open, onClose }) {
 
       if (changePassword.fulfilled.match(result)) {
         resetForm();
+        dispatch(clearPasswordStatus());
+        showToast({
+          type: "success",
+          title: "Password changed",
+          message: result.payload || "Password changed successfully.",
+        });
+        onClose();
+      } else {
+        showToast({
+          type: "error",
+          title: "Unable to change password",
+          message:
+            result.payload ||
+            "Password change failed. Please check your current password and try again.",
+        });
       }
     },
   });

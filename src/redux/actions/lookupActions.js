@@ -14,6 +14,7 @@ const lookupRows = (payload, collection) => {
     leave_categories: "leave_category",
     leave_types: "leave_type",
     attendance_statuses: "attendance_status",
+    payment_receivers: "payment_receiver",
   }[collection];
   const rows = [
     payload?.data?.data,
@@ -38,6 +39,9 @@ const lookupRows = (payload, collection) => {
 
       const id =
         item?.id ??
+        (collection === "employees"
+          ? item?.employee_id ?? item?.user_id
+          : undefined) ??
         item?.value ??
         item?.currency_code ??
         item?.project_tag_id ??
@@ -45,6 +49,10 @@ const lookupRows = (payload, collection) => {
         item?.leave_category_id ??
         item?.leave_type_id ??
         item?.attendance_status_id ??
+        item?.payment_receiver_id ??
+        item?.receiver_id ??
+        item?.received_by_id ??
+        item?.receivedby_id ??
         item?.status_id ??
         item?.[singular] ??
         item?.status_name ??
@@ -117,6 +125,11 @@ const lookupRows = (payload, collection) => {
           item?.currency_code ??
           item?.manager_name ??
           item?.employee_name ??
+          item?.receiver_name ??
+          item?.received_by_name ??
+          item?.received_by ??
+          item?.receivedby ??
+          item?.user_name ??
           item?.code,
       };
     })
@@ -191,7 +204,7 @@ export const fetchEmployeeOptions = createAsyncThunk(
 
       try {
         while (true) {
-          const response = await axiosInstance.get("/lookups/employees", {
+          const response = await axiosInstance.get("/employees", {
             params: {
               search,
               page,
@@ -314,6 +327,17 @@ export const fetchAttendanceStatuses = createAsyncThunk(
     fetchLookup(
       "/lookups/attendance-statuses",
       "attendance_statuses",
+      undefined,
+      rejectWithValue
+    )
+);
+
+export const fetchPaymentReceivers = createAsyncThunk(
+  "lookups/fetchPaymentReceivers",
+  async (_, { rejectWithValue }) =>
+    fetchLookup(
+      "/lookups/payment-receivers",
+      "payment_receivers",
       undefined,
       rejectWithValue
     )

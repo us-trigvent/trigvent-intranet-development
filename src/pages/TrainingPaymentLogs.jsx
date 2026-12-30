@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import {
   Check,
@@ -16,6 +16,7 @@ import {
 import Button from "../components/common/Button";
 import DataTable from "../components/common/DataTable";
 import { useToast } from "../components/ToastProvider";
+import { isAdminUser } from "../utils/roleAccess";
 import {
   approveTrainingPayment,
   deleteTrainingPayment,
@@ -69,6 +70,8 @@ export default function TrainingPaymentLogs() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const authUser = useSelector((state) => state.auth.user);
+  const canManageApproval = isAdminUser(authUser);
   const [records, setRecords] = useState([]);
   const [trainees, setTrainees] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, perPage: 25, total: 0 });
@@ -127,6 +130,12 @@ export default function TrainingPaymentLogs() {
   }, [dispatch, showToast]);
 
   const runPaymentAction = async (action, record) => {
+    if (
+      !canManageApproval &&
+      (action === approveTrainingPayment || action === withdrawTrainingPayment)
+    ) {
+      return;
+    }
     setActionLoading(true);
     try {
       const response = await dispatch(action(record.id)).unwrap();
@@ -213,7 +222,7 @@ export default function TrainingPaymentLogs() {
           <Button variant="outline" size="icon" title="View payment" aria-label="View payment" onClick={() => viewPayment(payment)}><Eye size={15} /></Button>
           <Button variant="outline" size="icon" title="Edit payment" aria-label="Edit payment" onClick={() => navigate(`/trainee/payment/${payment.id}/edit`)}><Pencil size={15} /></Button>
           {payment.statusKey === "waiting" && <Button variant="outline" size="icon" title="Submit to admin" aria-label="Submit to admin" disabled={actionLoading} onClick={() => runPaymentAction(submitTrainingPayment, payment)}><Send size={15} /></Button>}
-          {payment.statusKey === "submitted" && payment.admin_approval_status !== "approved" && <>
+          {canManageApproval && payment.statusKey === "submitted" && payment.admin_approval_status !== "approved" && <>
             <Button variant="outline" size="icon" title="Approve payment" aria-label="Approve payment" disabled={actionLoading} onClick={() => runPaymentAction(approveTrainingPayment, payment)}><Check size={15} /></Button>
             <Button variant="outline" size="icon" title="Withdraw submission" aria-label="Withdraw submission" disabled={actionLoading} onClick={() => runPaymentAction(withdrawTrainingPayment, payment)}><RotateCcw size={15} /></Button>
           </>}

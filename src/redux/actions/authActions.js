@@ -65,16 +65,33 @@ export const changePassword = createAsyncThunk(
   ) => {
     try {
       const response = await axiosInstance.post("/auth/change-password", {
-        old_password: oldPassword,
-        password,
-        password_confirmation: passwordConfirmation,
+        current_password: oldPassword,
+        new_password: password,
+        new_password_confirmation: passwordConfirmation,
       });
 
-      return response.data?.message || "Password changed successfully.";
+      const responseData = response.data;
+      if (responseData?.success === false) {
+        const validationMessages = Object.values(responseData.errors || {})
+          .flat()
+          .filter(Boolean);
+        return rejectWithValue(
+          validationMessages.join(" ") ||
+            responseData.message ||
+            "Password change failed. Please try again."
+        );
+      }
+
+      return responseData?.message || "Password changed successfully.";
     } catch (error) {
+      const responseData = error.response?.data;
+      const validationMessages = Object.values(responseData?.errors || {})
+        .flat()
+        .filter(Boolean);
       return rejectWithValue(
-        error.response?.data?.message ||
-        error.response?.data?.error ||
+        validationMessages.join(" ") ||
+        responseData?.message ||
+        responseData?.error ||
         error.message ||
         "Password change failed. Please try again."
       );

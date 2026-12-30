@@ -9,6 +9,7 @@ import {
   fetchLeaveCategories,
   fetchLeaveManagers,
   fetchLeaveTypes,
+  fetchPaymentReceivers,
   fetchProjectTags,
   fetchStates,
 } from "../actions/lookupActions";
@@ -34,6 +35,7 @@ const lookupSlice = createSlice({
     leaveCategories: { ...initialLookup },
     leaveTypes: { ...initialLookup },
     attendanceStatuses: { ...initialLookup },
+    paymentReceivers: { ...initialLookup },
   },
   reducers: {
     clearDesignations: (state) => {
@@ -80,6 +82,7 @@ const lookupSlice = createSlice({
     addLookupCases(fetchLeaveCategories, "leaveCategories");
     addLookupCases(fetchLeaveTypes, "leaveTypes");
     addLookupCases(fetchAttendanceStatuses, "attendanceStatuses");
+    addLookupCases(fetchPaymentReceivers, "paymentReceivers");
   },
 });
 

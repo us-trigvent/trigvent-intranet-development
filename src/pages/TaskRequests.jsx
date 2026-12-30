@@ -5,6 +5,7 @@ import DataTable from "../components/common/DataTable";
 import Button from "../components/common/Button";
 import { useToast } from "../components/ToastProvider";
 import { fetchEmployees } from "../redux/actions/employeeActions";
+import { isEmployeeUser } from "../utils/roleAccess";
 import {
   approveTaskRequest,
   fetchTaskRequests,
@@ -134,6 +135,8 @@ function FilterSelect({ value, onChange, label, children }) {
 export default function TaskRequests() {
   const dispatch = useDispatch();
   const { showToast } = useToast();
+  const user = useSelector((state) => state.auth.user);
+  const isEmployee = isEmployeeUser(user);
   const [range, setRange] = useState("today");
   const [status, setStatus] = useState("0");
   const [employeeId, setEmployeeId] = useState("");
@@ -141,6 +144,7 @@ export default function TaskRequests() {
   const [customTo, setCustomTo] = useState("");
   const [page, setPage] = useState(1);
   const [scope, setScope] = useState("all");
+  const requestScope = isEmployee ? "my" : scope;
   const [ownRecords, setOwnRecords] = useState([]);
   const [ownPagination, setOwnPagination] = useState({ page: 1, perPage: 25, total: 0 });
   const [ownLoading, setOwnLoading] = useState(false);
@@ -192,19 +196,20 @@ export default function TaskRequests() {
       range,
       ...dateParams,
       ...(status !== "" ? { status } : {}),
-      ...(employeeId ? { employee_id: employeeId } : {}),
+      ...(employeeId && requestScope === "all" ? { employee_id: employeeId } : {}),
       per_page: 25,
       page,
     }),
-    [dateParams, employeeId, page, range, status],
+    [dateParams, employeeId, page, range, requestScope, status],
   );
 
   useEffect(() => {
+    if (isEmployee) return;
     dispatch(fetchEmployees({ page: 1, per_page: 100 }));
-  }, [dispatch]);
+  }, [dispatch, isEmployee]);
 
   useEffect(() => {
-    if (scope === "all") {
+    if (requestScope === "all") {
       dispatch(fetchTaskRequests(params));
       return;
     }
@@ -223,17 +228,17 @@ export default function TaskRequests() {
         });
       })
       .finally(() => setOwnLoading(false));
-  }, [dispatch, params, scope, showToast]);
+  }, [dispatch, params, requestScope, showToast]);
 
   useEffect(() => {
-    if (employeesError) {
+    if (!isEmployee && employeesError) {
       showToast({
         type: "error",
         title: "Unable to load employees",
         message: employeesError,
       });
     }
-  }, [employeesError, showToast]);
+  }, [employeesError, isEmployee, showToast]);
 
   useEffect(() => {
     if (taskRequestsError) {
@@ -247,7 +252,7 @@ export default function TaskRequests() {
 
   const rows = useMemo(
     () => {
-      const source = scope === "all" ? taskRequests : ownRecords;
+      const source = requestScope === "all" ? taskRequests : ownRecords;
       return source.map((request, index) => ({
         id: request.id ?? request.task_request_id ?? `${page}-${index}`,
         name: relationName(
@@ -271,11 +276,11 @@ export default function TaskRequests() {
           request.rejected_on,
       }));
     },
-    [ownRecords, page, scope, taskRequests],
+    [ownRecords, page, requestScope, taskRequests],
   );
 
   const refreshRequests = () => {
-    if (scope === "all") {
+    if (requestScope === "all") {
       dispatch(fetchTaskRequests(params));
     } else {
       dispatch(fetchTaskRequestsOwn(params))
@@ -433,7 +438,7 @@ export default function TaskRequests() {
           const pending =
             String(request.status ?? "").toLowerCase() === "0" ||
             String(request.status ?? "").toLowerCase() === "pending";
-          if (scope === "all") {
+          if (requestScope === "all") {
             if (!pending) return "—";
             return (
               <div className="flex items-center justify-center gap-1.5">
@@ -527,22 +532,24 @@ export default function TaskRequests() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <div className="flex rounded-xl border border-border-default bg-white p-1">
-            <button
-              type="button"
-              onClick={() => setScope("all")}
-              className={`rounded-lg px-3 py-2 text-sm font-medium ${scope === "all" ? "bg-brand-teal-soft text-brand-teal" : "text-neutral-500"}`}
-            >
-              All Requests
-            </button>
-            <button
-              type="button"
-              onClick={() => setScope("my")}
-              className={`rounded-lg px-3 py-2 text-sm font-medium ${scope === "my" ? "bg-brand-teal-soft text-brand-teal" : "text-neutral-500"}`}
-            >
-              My Requests
-            </button>
-          </div>
+          {!isEmployee && (
+            <div className="flex rounded-xl border border-border-default bg-white p-1">
+              <button
+                type="button"
+                onClick={() => setScope("all")}
+                className={`rounded-lg px-3 py-2 text-sm font-medium ${requestScope === "all" ? "bg-brand-teal-soft text-brand-teal" : "text-neutral-500"}`}
+              >
+                All Requests
+              </button>
+              <button
+                type="button"
+                onClick={() => setScope("my")}
+                className={`rounded-lg px-3 py-2 text-sm font-medium ${requestScope === "my" ? "bg-brand-teal-soft text-brand-teal" : "text-neutral-500"}`}
+              >
+                My Requests
+              </button>
+            </div>
+          )}
           <Button onClick={() => setRequestDialog({ id: null, from_date: "", to_date: "", reason: "" })}>
             <Plus size={16} />
             Submit Request
@@ -563,20 +570,22 @@ export default function TaskRequests() {
             <option value="2">Rejected</option>
           </FilterSelect>
 
-          <FilterSelect
-            value={employeeId}
-            onChange={changeFilter(setEmployeeId)}
-            label="Filter task requests by employee"
-          >
-            <option value="">
-              {employeesLoading ? "Loading employees..." : "All Employees"}
-            </option>
-            {employees.map((employee) => (
-              <option key={employee.id} value={employee.id}>
-                {employee.name}
+          {!isEmployee && requestScope === "all" && (
+            <FilterSelect
+              value={employeeId}
+              onChange={changeFilter(setEmployeeId)}
+              label="Filter task requests by employee"
+            >
+              <option value="">
+                {employeesLoading ? "Loading employees..." : "All Employees"}
               </option>
-            ))}
-          </FilterSelect>
+              {employees.map((employee) => (
+                <option key={employee.id} value={employee.id}>
+                  {employee.name}
+                </option>
+              ))}
+            </FilterSelect>
+          )}
 
           <FilterSelect
             value={range}
@@ -629,12 +638,12 @@ export default function TaskRequests() {
           columns={columns}
           rows={rows}
           rowKey="id"
-          loading={scope === "all" ? taskRequestsLoading : ownLoading}
+          loading={requestScope === "all" ? taskRequestsLoading : ownLoading}
           minWidth={1200}
           pagination={{
-            page: scope === "all" ? taskRequestsPagination.page : ownPagination.page,
-            perPage: scope === "all" ? taskRequestsPagination.perPage : ownPagination.perPage,
-            total: scope === "all" ? taskRequestsPagination.total : ownPagination.total,
+            page: requestScope === "all" ? taskRequestsPagination.page : ownPagination.page,
+            perPage: requestScope === "all" ? taskRequestsPagination.perPage : ownPagination.perPage,
+            total: requestScope === "all" ? taskRequestsPagination.total : ownPagination.total,
             onPageChange: setPage,
           }}
         />
