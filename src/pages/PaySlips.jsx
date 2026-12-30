@@ -4,6 +4,7 @@ import { Download, Eye, FileText, Pencil, Plus, X } from "lucide-react";
 import DataTable from "../components/common/DataTable";
 import Button from "../components/common/Button";
 import { useToast } from "../components/ToastProvider";
+import { formatDateTime } from "../utils/dateUtils";
 import { fetchEmployees } from "../redux/actions/employeeActions";
 import {
   calculateWorkingDays,
@@ -389,7 +390,7 @@ export default function PaySlips() {
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-navy-dark/50 px-4 py-6 backdrop-blur-sm" role="dialog" aria-modal="true">
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
             <div className="flex items-center justify-between bg-brand-navy px-5 py-4 text-white"><h2 className="text-lg font-semibold">Pay Slip Details</h2><button type="button" onClick={() => setDetails(null)} aria-label="Close details" className="rounded-lg p-2 hover:bg-white/10"><X size={20} /></button></div>
-            <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">{detailEntries.map(([key, value]) => <div key={key} className="rounded-xl bg-surface-subtle p-3"><p className="text-xs font-medium uppercase tracking-wide text-neutral-400">{key.replaceAll("_", " ")}</p><p className="mt-1 break-words text-sm text-brand-navy">{displayValue(value)}</p></div>)}</div>
+            <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">{detailEntries.map(([key, value]) => <div key={key} className="rounded-xl bg-surface-subtle p-3"><p className="text-xs font-medium uppercase tracking-wide text-neutral-400">{key.replaceAll("_", " ")}</p><p className="mt-1 break-words text-sm text-brand-navy">{key === "created_at" ? formatDateTime(value) : displayValue(value)}</p></div>)}</div>
           </div>
         </div>
       )}

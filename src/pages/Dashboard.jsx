@@ -398,6 +398,7 @@ export default function Dashboard() {
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
+    setErrors({});
     const year = new Date().getFullYear();
     const daysRemainingInMonth =
       new Date(year, new Date().getMonth() + 1, 0).getDate() - new Date().getDate() + 1;
@@ -580,6 +581,12 @@ export default function Dashboard() {
         </div>
       )}
 
+      {loading ? (
+        <div className="flex min-h-[55vh] items-center justify-center" role="status" aria-live="polite">
+          <LoadState title="Loading dashboard data..." />
+        </div>
+      ) : (
+        <>
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((stat) => (
           <SummaryCard key={stat.title} {...stat} value={statValue(stat)} />
@@ -713,6 +720,8 @@ export default function Dashboard() {
           Internal Employee Portal
         </span>
       </footer>
+        </>
+      )}
     </div>
   );
 }
