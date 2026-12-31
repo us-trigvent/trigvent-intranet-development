@@ -197,20 +197,34 @@ export const fetchDesignations = createAsyncThunk(
 
 export const fetchEmployeeOptions = createAsyncThunk(
     "lookups/fetchEmployeeOptions",
-    async ({ search = "" } = {}, { rejectWithValue, signal }) => {
+    async ({
+      search = "",
+      includeInterns = true,
+      includeInactive = true,
+      includeTrainers,
+      departmentId,
+      designationId,
+      branch,
+    } = {}, { rejectWithValue, signal }) => {
       const records = [];
       const perPage = 100;
       let page = 1;
 
       try {
         while (true) {
-          const response = await axiosInstance.get("/employees", {
+          const response = await axiosInstance.get("/lookups/employees", {
             params: {
               search,
               page,
               per_page: perPage,
-              include_interns: true,
-              include_inactive: true,
+              include_interns: includeInterns,
+              include_inactive: includeInactive,
+              ...(includeTrainers !== undefined && {
+                include_trainers: includeTrainers,
+              }),
+              ...(departmentId && { department_id: departmentId }),
+              ...(designationId && { designation_id: designationId }),
+              ...(branch && { branch }),
             },
             signal,
           });

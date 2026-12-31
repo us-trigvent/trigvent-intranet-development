@@ -411,7 +411,7 @@ export default function BlacklistListing() {
               onChange={handleDesignationChange}
             />
             <div className="flex flex-col gap-1.5">
-              <label class="text-sm font-medium text-brand-navy">Designation</label>
+              <label class="text-sm font-medium text-brand-navy">Clear Filters</label>
               <Button
                 type="button"
                 variant="outline"

@@ -15,6 +15,7 @@ export const employeeSteps = [
 export const initialEmployeeForm = {
   firstName: "",
   lastName: "",
+  fatherName: "",
   dob: "",
   gender: "male",
   profileImage: null,
@@ -22,6 +23,8 @@ export const initialEmployeeForm = {
   alternateNumber: "",
   officialEmail: "",
   personalEmail: "",
+  teamsId: "",
+  linkedinProfile: "",
   permanentAddress: "",
   state: "",
   stateId: "",

@@ -44,6 +44,11 @@ export default function PersonalDetailsStep({
           {...field("lastName")}
         />
         <FormField
+          label="Father's Name"
+          placeholder="Enter father's name"
+          {...field("fatherName")}
+        />
+        <FormField
           label="Date of Birth"
           type="date"
           max={new Date().toISOString().split("T")[0]}
@@ -104,6 +109,17 @@ export default function PersonalDetailsStep({
           required
           {...field("personalEmail")}
         />
+        <FormField
+          label="Teams ID"
+          placeholder="Enter Teams ID"
+          {...field("teamsId")}
+        />
+        <FormField
+          label="LinkedIn Profile"
+          type="url"
+          placeholder="https://linkedin.com/in/username"
+          {...field("linkedinProfile")}
+        />
       </FormSection>
 
       <FormSection
@@ -137,7 +153,7 @@ export default function PersonalDetailsStep({
           type="select"
           options={cities.records.map((option) => ({
             label: option.name,
-            value: option.name,
+            value: option.id,
           }))}
           placeholder={
             !form.stateId

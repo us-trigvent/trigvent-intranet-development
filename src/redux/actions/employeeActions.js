@@ -246,8 +246,8 @@ export const createEmployee = createAsyncThunk(
         : "";
 
       return rejectWithValue(
-        responseData?.message ||
-          validationMessage ||
+        validationMessage ||
+          responseData?.message ||
           error.message ||
           "Failed to create employee."
       );

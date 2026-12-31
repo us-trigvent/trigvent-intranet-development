@@ -7,7 +7,7 @@ import { ArrowLeft, LoaderCircle, UserRoundPlus } from "lucide-react";
 import Button from "../components/common/Button";
 import LookupDropdown from "../components/common/LookupDropdown";
 import { useToast } from "../components/ToastProvider";
-import { fetchEmployees } from "../redux/actions/employeeActions";
+import { fetchEmployeeOptions } from "../redux/actions/lookupActions";
 import {
   createRelievement,
   fetchRelievementById,
@@ -66,7 +66,7 @@ export default function AddReleasedEmployee() {
     records: employeeRecords = [],
     loading: employeesLoading,
     error: employeesError,
-  } = useSelector((state) => state.employees);
+  } = useSelector((state) => state.lookups.employeeOptions);
 
   const {
     creating,
@@ -84,7 +84,12 @@ export default function AddReleasedEmployee() {
 
   // Fetch employees
   useEffect(() => {
-    dispatch(fetchEmployees({ page: 1, per_page: 100 }));
+    dispatch(
+      fetchEmployeeOptions({
+        includeInterns: false,
+        includeInactive: false,
+      })
+    );
   }, [dispatch]);
 
   // Fetch selected relievement details in edit mode

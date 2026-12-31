@@ -9,6 +9,19 @@ const emailSchema = (label, required = false) => {
 
 const personalDetailsSchema = yup.object({
   firstName: yup.string().trim().required("First name is required."),
+  fatherName: yup.string().trim(),
+  teamsId: yup.string().trim(),
+  linkedinProfile: yup
+    .string()
+    .trim()
+    .test(
+      "linkedin-profile-url",
+      "The LinkedIn profile URL must start with https://linkedin.com or https://www.linkedin.com.",
+      (value) =>
+        !value ||
+        (/^https:\/\/(?:www\.)?linkedin\.com(?:\/|$)/i.test(value) &&
+          yup.string().url().isValidSync(value))
+    ),
   dob: yup
     .string()
     .required("Date of birth is required.")
@@ -25,15 +38,14 @@ const personalDetailsSchema = yup.object({
   gender: yup.string().trim().required("Gender is required."),
   mobile: yup
     .string()
+    .trim()
     .required("Mobile number is required.")
-    .matches(/^\d{10,15}$/, "Enter a valid 10-15 digit mobile number."),
+    .matches(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number."),
   alternateNumber: yup
     .string()
+    .trim()
     .required("Alternate number is required.")
-    .matches(
-      /^\d{10,15}$/,
-      "Enter a valid 10-15 digit alternate number."
-    ),
+    .matches(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number."),
   officialEmail: emailSchema("official email address"),
   personalEmail: emailSchema("personal email", true),
   department: yup
@@ -88,10 +100,11 @@ const loginDetailsSchema = yup.object({
   loginEmail: emailSchema("login email", true),
   password: yup
     .string()
+    .required("Password is required.")
     .test(
       "password-length",
       "Password must contain at least 8 characters.",
-      (value) => !value || value.length >= 8
+      (value) => Boolean(value) && value.length >= 8
     ),
 });
 
@@ -128,7 +141,18 @@ const notesDetailsSchema = yup.object({
     .matches(/^\d{4}$/, {
       message: "Enter a 4-digit year.",
       excludeEmptyString: true,
-    }),
+    })
+    .test(
+      "pursuing-year-not-after-passout-year",
+      "Pursuing start year must be less than or equal to passout year.",
+      function (value) {
+        const { passoutYear } = this.parent;
+        if (!value || !/^\d{4}$/.test(value) || !/^\d{4}$/.test(passoutYear || "")) {
+          return true;
+        }
+        return Number(value) <= Number(passoutYear);
+      }
+    ),
   interviewDate: yup.string().test(
     "valid-interview-date",
     "Enter a valid interview date.",
@@ -145,7 +169,7 @@ export const employeeStepSchemas = [
 
 export const employeeValidationSchema = employeeStepSchemas
   .reduce((schema, stepSchema) => schema.concat(stepSchema), yup.object())
-  .shape({ notes: yup.array().of(yup.string()) });
+  .shape({ notes: yup.array().of(yup.string().required("Notes must be an array of strings.")) });
 
 export async function getValidationErrors(schema, values) {
   try {

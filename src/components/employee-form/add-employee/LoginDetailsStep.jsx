@@ -30,7 +30,7 @@ export default function LoginDetailsStep({
           htmlFor="password"
           className="mb-2 block text-sm font-medium text-text-secondary"
         >
-          Password
+          Password <span className="text-danger">*</span>
         </label>
 
         <div className="relative">
@@ -40,7 +40,7 @@ export default function LoginDetailsStep({
             type={showPassword ? "text" : "password"}
             value={form.password}
             onChange={updateField}
-            placeholder="Optional; minimum 8 characters"
+            placeholder="Enter password (minimum 8 characters)"
             autoComplete="new-password"
             className={`w-full rounded-xl border bg-white
               px-3.5 py-2.5 pr-11 text-sm text-text-secondary
@@ -68,7 +68,7 @@ export default function LoginDetailsStep({
         )}
 
         <p className="mt-1.5 text-xs text-neutral-400">
-          Optional. If provided, use at least 8 characters.
+          Required. Use at least 8 characters.
         </p>
       </div>
 

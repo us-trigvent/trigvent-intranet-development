@@ -26,11 +26,16 @@ const contactDetailsSchema = yup.object({
   firstName: yup.string().trim().required("First name is required."),
   dob: yup.string().required("Date of birth is required."),
   gender: yup.string().required("Gender is required."),
-  mobile: yup.string().trim().required("Mobile number is required."),
+  mobile: yup
+    .string()
+    .trim()
+    .required("Mobile number is required.")
+    .matches(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number."),
   alternateNumber: yup
     .string()
     .trim()
-    .required("Alternate number is required."),
+    .required("Alternate number is required.")
+    .matches(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number."),
   officialEmail: emailSchema("official email"),
   personalEmail: emailSchema("personal email", true),
   department: yup.string().required("Department is required."),
@@ -38,7 +43,7 @@ const contactDetailsSchema = yup.object({
   joiningDate: yup.string().required("Joining date is required."),
   workType: yup.string().required("Work type is required."),
   branch: yup.string().required("Branch is required."),
-  employeeCode: yup.string().trim().required("Intern code is required."),
+  employeeCode: yup.string().trim().required("Employee code is required."),
 });
 
 const loginDetailsSchema = yup.object({
@@ -54,7 +59,28 @@ const internDetailsSchema = yup.object({
   qualification: yup.string().trim().required("Qualification is required."),
   pursuingYear: optionalYearSchema,
   passoutYear: optionalYearSchema,
-});
+  previousExperienceDetails: yup.string().when("previousExperience", {
+    is: "Yes",
+    then: (schema) =>
+      schema
+        .trim()
+        .required("Previous experience details are required when experience is Yes."),
+    otherwise: (schema) => schema,
+  }),
+}).test(
+  "pursuing-year-before-passout-year",
+  "Pursuing start year must be less than or equal to passout year.",
+  function (values) {
+    if (!values?.pursuingYear || !values?.passoutYear) return true;
+    return Number(values.pursuingYear) <= Number(values.passoutYear)
+      ? true
+      : this.createError({
+          path: "pursuingYear",
+          message:
+            "Pursuing start year must be less than or equal to passout year.",
+        });
+  }
+);
 
 const bankDetailsSchema = yup.object({
   aadhaarNumber: yup
@@ -65,6 +91,9 @@ const bankDetailsSchema = yup.object({
     .string()
     .required("PAN number is required.")
     .matches(/^[A-Z]{5}\d{4}[A-Z]$/i, "Enter a valid PAN format."),
+  ifscCode: yup
+    .string()
+    .max(11, "IFSC code must be 11 characters or fewer."),
 });
 
 const notesSchema = yup.object({

@@ -4,9 +4,12 @@ export function buildEmployeeFormData(values) {
     is_intern: "false",
     first_name: values.firstName.trim(),
     last_name: values.lastName.trim(),
+    father_name: values.fatherName.trim(),
     email: values.loginEmail.trim(),
     personal_email_address: values.personalEmail.trim(),
     official_email_address: values.officialEmail.trim(),
+    skype_id: values.teamsId.trim(),
+    linkedin_profile: values.linkedinProfile.trim(),
     dob: values.dob,
     gender: values.gender,
     mobile_number: values.mobile,
@@ -27,8 +30,8 @@ export function buildEmployeeFormData(values) {
     bank_name: values.bankName.trim(),
     bank_account_name: values.accountHolderName.trim(),
     address: values.permanentAddress.trim(),
-    city: values.city.trim(),
-    state: values.state.replace(/\s*\[[^\]]+\]\s*$/, "").trim(),
+    city: values.city,
+    state: values.stateId,
     pincode: values.pincode,
     emergency_contact_name: values.emergencyContactName.trim(),
     emergency_contact_relation: values.emergencyContactRelation.trim(),
@@ -41,7 +44,6 @@ export function buildEmployeeFormData(values) {
     passout_year: values.passoutYear,
     pursuing_year: values.pursuingYear,
     previous_experience: values.previousExperience.trim(),
-    notes: values.notes.filter(Boolean).join("\n"),
     password: values.password,
   };
 
@@ -49,6 +51,10 @@ export function buildEmployeeFormData(values) {
     if (value !== "" && value !== undefined && value !== null) {
       formData.append(key, value);
     }
+  });
+
+  values.notes.filter(Boolean).forEach((note) => {
+    formData.append("notes[]", note);
   });
 
   if (values.profileImage) {
@@ -84,15 +90,17 @@ export function buildInternFormData(values) {
     bank_name: values.bankName.trim(),
     bank_account_name: values.accountHolderName.trim(),
     address: values.permanentAddress.trim(),
-    city: values.city.trim(),
-    state: values.state.trim(),
+    city: values.city,
+    state: values.stateId,
     college: values.college.trim(),
     qualification: values.qualification.trim(),
     interview_date: values.interviewDate,
     passout_year: values.passoutYear,
     pursuing_year: values.pursuingYear,
-    previous_experience: values.previousExperience,
-    notes: values.notes.filter(Boolean).join("\n"),
+    previous_experience:
+      values.previousExperience === "Yes"
+        ? values.previousExperienceDetails.trim()
+        : "No",
     password: values.password,
   };
 
@@ -100,6 +108,10 @@ export function buildInternFormData(values) {
     if (value !== "" && value !== undefined && value !== null) {
       formData.append(key, value);
     }
+  });
+
+  values.notes.filter(Boolean).forEach((note) => {
+    formData.append("notes[]", note);
   });
 
   if (values.profileImage) {
