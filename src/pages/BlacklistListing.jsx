@@ -341,8 +341,8 @@ export default function BlacklistListing() {
             icon: UsersRound,
             tone: "bg-info-soft text-info",
           },
-        ].map(({ label, value, icon: Icon, tone }) => (
-          <div
+        ].map(({ label, value, icon: Icon, tone }) => ( 
+          <div 
             key={label}
             className="flex items-center justify-between rounded-2xl border border-border-default/80 bg-white p-5 shadow-sm"
           >
