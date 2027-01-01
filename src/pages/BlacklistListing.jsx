@@ -341,18 +341,6 @@ export default function BlacklistListing() {
             icon: UsersRound,
             tone: "bg-info-soft text-info",
           },
-          {
-            label: "Active on This Page",
-            value: 10,
-            icon: ShieldBan,
-            tone: "bg-danger-soft text-danger",
-          },
-          {
-            label: "Removed on This Page",
-            value: 19,
-            icon: ShieldCheck,
-            tone: "bg-success-soft text-success",
-          },
         ].map(({ label, value, icon: Icon, tone }) => (
           <div
             key={label}

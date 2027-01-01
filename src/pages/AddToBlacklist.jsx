@@ -1,5 +1,7 @@
 
 import { useEffect, useState } from "react";
+import { useFormik } from "formik";
+import * as Yup from "yup";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -8,13 +10,13 @@ import { Eye, EyeOff, ShieldCheck, LoaderCircle } from "lucide-react";
 import { useToast } from "../components/ToastProvider";
 
 import {
+  fetchEmployeeOptions,
   fetchDepartments,
   fetchDesignations,
 } from "../redux/actions/lookupActions";
 
 import {
   createBlacklistEntry,
-  fetchBlacklistEmployees,
   fetchBlacklistEntry,
   updateBlacklistEntry,
 } from "../redux/actions/blacklistActions";
@@ -38,6 +40,39 @@ const initialForm = {
   reason: "",
 };
 
+const validationSchema = Yup.object({
+  entryType: Yup.string().required("Record type is required."),
+  entryMode: Yup.string().required("Entry type is required."),
+  employeeId: Yup.string().when("entryMode", {
+    is: "employee",
+    then: (schema) => schema.required("Select an employee."),
+    otherwise: (schema) => schema,
+  }),
+  name: Yup.string().when("entryMode", {
+    is: "new",
+    then: (schema) => schema.trim().required("Employee name is required."),
+    otherwise: (schema) => schema,
+  }),
+  email: Yup.string()
+    .trim()
+    .email("Enter a valid email address.")
+    .required("Email is required."),
+  department: Yup.string().required("Department is required."),
+  designation: Yup.string().required("Designation is required."),
+  date: Yup.string().required("Date is required."),
+  mobileNumber: Yup.string()
+    .matches(/^[6-9]\d{9}$/, "Enter a valid 10-digit mobile number.")
+    .required("Mobile number is required."),
+  referenceId: Yup.string().trim().required("Reference ID is required."),
+  aadhar: Yup.string()
+    .matches(/^\d{12}$/, "Enter a valid 12-digit Aadhaar number.")
+    .required("Aadhaar number is required."),
+  pan: Yup.string()
+    .matches(/^[A-Z]{5}\d{4}[A-Z]$/, "Enter a valid PAN number.")
+    .required("PAN number is required."),
+  reason: Yup.string().trim().required("Reason is required."),
+});
+
 const inputClass =
   "w-full rounded-xl border border-border-default bg-white px-3.5 py-2.5 text-sm text-brand-navy outline-none transition placeholder:text-neutral-400 focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/10 disabled:cursor-not-allowed disabled:bg-surface-muted";
 
@@ -57,6 +92,7 @@ function FormField({ label, required, error, children }) {
 function SelectField({
   value,
   onChange,
+  onBlur,
   placeholder,
   options,
   disabled = false,
@@ -65,6 +101,7 @@ function SelectField({
     <select
       value={String(value ?? "")}
       onChange={onChange}
+      onBlur={onBlur}
       disabled={disabled}
       className={inputClass}
     >
@@ -156,14 +193,12 @@ export default function AddToBlacklist() {
 
   const blacklistState = useSelector((state) => state.blacklist);
 
-  const employees =
-    blacklistState.records ?? blacklistState.employees ?? [];
-
-  const employeesLoading =
-    blacklistState.loading ?? blacklistState.employeesLoading ?? false;
-
-  const employeesError =
-    blacklistState.error ?? blacklistState.employeesError ?? "";
+  const employeeOptions = useSelector(
+    (state) => state.lookups.employeeOptions
+  );
+  const employees = employeeOptions.records;
+  const employeesLoading = employeeOptions.loading;
+  const employeesError = employeeOptions.error;
 
   const creating = blacklistState.creating;
   const updating = blacklistState.updating;
@@ -172,8 +207,6 @@ export default function AddToBlacklist() {
     (state) => state.lookups
   );
 
-  const [form, setForm] = useState(initialForm);
-  const [errors, setErrors] = useState({});
   const [showAadhar, setShowAadhar] = useState(false);
   const [loadingRecord, setLoadingRecord] = useState(isEditMode);
 
@@ -181,6 +214,73 @@ export default function AddToBlacklist() {
   const [selectedDesignation, setSelectedDesignation] = useState(null);
 
   const [selectedDepartment, setSelectedDepartment] = useState(null);
+
+  const formik = useFormik({
+    initialValues: initialForm,
+    validationSchema,
+    onSubmit: async (values) => {
+      const payload = {
+        entry_type: values.entryType,
+
+        ...(values.entryMode === "employee" && !isEditMode
+          ? {
+              employee_id: /^\d+$/.test(values.employeeId)
+                ? Number(values.employeeId)
+                : values.employeeId,
+            }
+          : {}),
+
+        name: values.name.trim(),
+        email: values.email.trim(),
+        department: Number(values.department),
+        designation: Number(values.designation),
+        date: values.date,
+        mobile_no: values.mobileNumber,
+        reference_id: values.referenceId.trim(),
+        aadhar: values.aadhar,
+        pan: values.pan.toUpperCase(),
+        linkedin: values.linkedin.trim(),
+        reason: values.reason.trim(),
+      };
+
+      try {
+        let response;
+
+        if (isEditMode) {
+          response = await dispatch(
+            updateBlacklistEntry({ id, data: payload })
+          ).unwrap();
+        } else {
+          response = await dispatch(createBlacklistEntry(payload)).unwrap();
+        }
+
+        showToast({
+          type: "success",
+          title: isEditMode
+            ? "Blacklist entry updated"
+            : "Blacklist entry created",
+          message:
+            response?.message ||
+            (isEditMode
+              ? "The blacklist entry was updated."
+              : "The blacklist entry was created."),
+        });
+
+        navigate("/hr/blacklist-listing");
+      } catch (error) {
+        showToast({
+          type: "error",
+          title: isEditMode
+            ? "Unable to update blacklist entry"
+            : "Unable to create blacklist entry",
+          message:
+            typeof error === "string"
+              ? error
+              : "Please check the blacklist details and try again.",
+        });
+      }
+    },
+  });
 
   const departmentOptions = extractOptions(departments.records);
 
@@ -305,7 +405,7 @@ export default function AddToBlacklist() {
               : null
         );
 
-        setForm({
+        formik.setValues({
           ...initialForm,
 
           // Edit as a manually editable entry.
@@ -386,30 +486,25 @@ export default function AddToBlacklist() {
     };
   }, [id, dispatch]);
 
-  // Fetch employee list when selecting an existing employee.
+  // Fetch the employee lookup options when selecting an existing employee.
   useEffect(() => {
-    if (form.entryMode !== "employee" || isEditMode) {
+    if (formik.values.entryMode !== "employee" || isEditMode) {
       return;
     }
 
     dispatch(
-      fetchBlacklistEmployees({
-        page: 1,
-        perPage: 100,
+      fetchEmployeeOptions({
+        includeInterns: true,
+        includeInactive: true,
       })
     );
-  }, [dispatch, form.entryMode, isEditMode]);
+  }, [dispatch, formik.values.entryMode, isEditMode]);
 
   const updateField = (name, value) => {
-    setForm((current) => ({
-      ...current,
-      [name]: value,
-      ...(name === "department" && value !== current.department
-        ? { designation: "" }
-        : {}),
-    }));
+    formik.setFieldValue(name, value);
 
-    if (name === "department" && value !== form.department) {
+    if (name === "department" && value !== formik.values.department) {
+      formik.setFieldValue("designation", "");
       setSelectedDesignation(null);
 
       const department = departmentOptions.find(
@@ -429,14 +524,14 @@ export default function AddToBlacklist() {
       }
     }
 
-    setErrors((current) => ({
-      ...current,
-      [name]: "",
-    }));
+  };
+
+  const markTouched = (name) => {
+    formik.setFieldTouched(name, true);
   };
 
   const handleEntryModeChange = (entryMode) => {
-    setForm((current) => ({
+    formik.setValues((current) => ({
       ...current,
       entryMode,
       entryType: "employee",
@@ -456,7 +551,8 @@ export default function AddToBlacklist() {
     setSelectedDepartment(null);
 
     dispatch(clearDesignations());
-    setErrors({});
+    formik.setTouched({});
+    formik.setErrors({});
   };
 
   const handleEmployeeChange = (employeeId) => {
@@ -491,7 +587,7 @@ export default function AddToBlacklist() {
       ? "intern"
       : "employee";
 
-    setForm((current) => ({
+    formik.setValues((current) => ({
       ...current,
       employeeId,
       entryType: employeeType,
@@ -533,7 +629,7 @@ export default function AddToBlacklist() {
       ),
     }));
 
-    if (departmentId !== form.department) {
+    if (departmentId !== formik.values.department) {
       setSelectedDesignation(null);
       dispatch(clearDesignations());
 
@@ -546,145 +642,12 @@ export default function AddToBlacklist() {
       }
     }
 
-    setErrors({});
-  };
-
-  const validate = () => {
-    const nextErrors = {};
-
-    const requiredFields = [
-      ["entryType", "Record type"],
-      ["email", "Email"],
-      ["department", "Department"],
-      ["designation", "Designation"],
-      ["date", "Date"],
-      ["mobileNumber", "Mobile number"],
-      ["referenceId", "Reference ID"],
-      ["aadhar", "Aadhaar number"],
-      ["pan", "PAN number"],
-      ["reason", "Reason"],
-    ];
-
-    for (const [name, label] of requiredFields) {
-      if (!String(form[name] || "").trim()) {
-        nextErrors[name] = `${label} is required.`;
-      }
-    }
-
-    if (form.entryMode === "new" && !form.name.trim()) {
-      nextErrors.name = "Employee name is required.";
-    }
-
-    if (form.entryMode === "employee" && !form.employeeId) {
-      nextErrors.employeeId = "Select an employee.";
-    }
-
-    if (
-      form.email &&
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)
-    ) {
-      nextErrors.email = "Enter a valid email address.";
-    }
-
-    if (
-      form.mobileNumber &&
-      !/^[6-9]\d{9}$/.test(form.mobileNumber)
-    ) {
-      nextErrors.mobileNumber =
-        "Enter a valid 10-digit mobile number.";
-    }
-
-    if (form.aadhar && !/^\d{12}$/.test(form.aadhar)) {
-      nextErrors.aadhar =
-        "Enter a valid 12-digit Aadhaar number.";
-    }
-
-    if (
-      form.pan &&
-      !/^[A-Z]{5}\d{4}[A-Z]$/.test(form.pan)
-    ) {
-      nextErrors.pan = "Enter a valid PAN number.";
-    }
-
-    setErrors(nextErrors);
-
-    return Object.keys(nextErrors).length === 0;
-  };
-
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-
-    if (!validate()) return;
-
-    const payload = {
-      entry_type: form.entryType,
-
-      ...(form.entryMode === "employee" && !isEditMode
-        ? {
-            employee_id: /^\d+$/.test(form.employeeId)
-              ? Number(form.employeeId)
-              : form.employeeId,
-          }
-        : {}),
-
-      name: form.name.trim(),
-      email: form.email.trim(),
-      department: Number(form.department),
-      designation: Number(form.designation),
-      date: form.date,
-      mobile_no: form.mobileNumber,
-      reference_id: form.referenceId.trim(),
-      aadhar: form.aadhar,
-      pan: form.pan.toUpperCase(),
-      linkedin: form.linkedin.trim(),
-      reason: form.reason.trim(),
-    };
-
-    try {
-      let response;
-
-      if (isEditMode) {
-        response = await dispatch(
-          updateBlacklistEntry({
-            id,
-            data: payload,
-          })
-        ).unwrap();
-      } else {
-        response = await dispatch(
-          createBlacklistEntry(payload)
-        ).unwrap();
-      }
-
-      showToast({
-        type: "success",
-        title: isEditMode
-          ? "Blacklist entry updated"
-          : "Blacklist entry created",
-        message:
-          response?.message ||
-          (isEditMode
-            ? "The blacklist entry was updated."
-            : "The blacklist entry was created."),
-      });
-
-      navigate("/hr/blacklist-listing");
-    } catch (error) {
-      showToast({
-        type: "error",
-        title: isEditMode
-          ? "Unable to update blacklist entry"
-          : "Unable to create blacklist entry",
-        message:
-          typeof error === "string"
-            ? error
-            : "Please check the blacklist details and try again.",
-      });
-    }
+    formik.setTouched({});
+    formik.setErrors({});
   };
 
   const renderField = (field) => {
-    const value = form[field.name] ?? "";
+    const value = formik.values[field.name] ?? "";
 
     if (field.name === "department") {
       const options = [...departmentOptions];
@@ -711,6 +674,7 @@ export default function AddToBlacklist() {
           disabled={
             departments.loading || Boolean(departments.error)
           }
+          onBlur={() => markTouched(field.name)}
           onChange={(event) =>
             updateField(field.name, event.target.value)
           }
@@ -723,7 +687,7 @@ export default function AddToBlacklist() {
         <SelectField
           value={value}
           placeholder={
-            !form.department
+            !formik.values.department
               ? "Select a department first"
               : designations.loading
                 ? "Loading designations..."
@@ -731,10 +695,11 @@ export default function AddToBlacklist() {
           }
           options={designationOptions}
           disabled={
-            !form.department ||
+            !formik.values.department ||
             designations.loading ||
             Boolean(designations.error)
           }
+          onBlur={() => markTouched(field.name)}
           onChange={(event) =>
             updateField(field.name, event.target.value)
           }
@@ -749,6 +714,7 @@ export default function AddToBlacklist() {
             type={showAadhar ? "text" : "password"}
             value={value}
             maxLength={12}
+            onBlur={() => markTouched(field.name)}
             onChange={(event) =>
               updateField(
                 field.name,
@@ -788,6 +754,7 @@ export default function AddToBlacklist() {
         disabled={field.disabled}
         placeholder={field.placeholder || ""}
         maxLength={field.name === "pan" ? 10 : undefined}
+        onBlur={() => markTouched(field.name)}
         onChange={(event) => {
           let nextValue = event.target.value;
 
@@ -920,15 +887,15 @@ export default function AddToBlacklist() {
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} noValidate>
+        <form onSubmit={formik.handleSubmit} noValidate>
           <div className="grid grid-cols-1 gap-x-6 gap-y-5 p-5 sm:p-6 lg:grid-cols-2 lg:p-7">
             <FormField
               label="Entry Type"
               required
-              error={errors.entryMode}
+              error={formik.touched.entryMode && formik.errors.entryMode}
             >
               <SelectField
-                value={form.entryMode}
+                value={formik.values.entryMode}
                 placeholder="Select entry type"
                 options={[
                   { id: "new", name: "New Entry" },
@@ -938,18 +905,20 @@ export default function AddToBlacklist() {
                   handleEntryModeChange(event.target.value)
                 }
                 disabled={isEditMode}
+                onBlur={() => markTouched("entryMode")}
               />
             </FormField>
 
-            {form.entryMode === "new" ? (
+            {formik.values.entryMode === "new" ? (
               <FormField
                 label="Employee Name"
                 required
-                error={errors.name}
+                error={formik.touched.name && formik.errors.name}
               >
                 <input
                   type="text"
-                  value={form.name}
+                  value={formik.values.name}
+                  onBlur={() => markTouched("name")}
                   onChange={(event) =>
                     updateField("name", event.target.value)
                   }
@@ -961,10 +930,13 @@ export default function AddToBlacklist() {
               <FormField
                 label="Employee Name"
                 required
-                error={errors.employeeId || employeesError}
+                error={
+                  (formik.touched.employeeId && formik.errors.employeeId) ||
+                  employeesError
+                }
               >
                 <SelectField
-                  value={form.employeeId}
+                  value={formik.values.employeeId}
                   placeholder={
                     employeesLoading
                       ? "Loading employees..."
@@ -979,6 +951,7 @@ export default function AddToBlacklist() {
                   disabled={
                     employeesLoading || Boolean(employeesError)
                   }
+                  onBlur={() => markTouched("employeeId")}
                   onChange={(event) =>
                     handleEmployeeChange(event.target.value)
                   }
@@ -992,7 +965,7 @@ export default function AddToBlacklist() {
                 label={field.label}
                 required={field.required}
                 error={
-                  errors[field.name] ||
+                  (formik.touched[field.name] && formik.errors[field.name]) ||
                   (field.name === "department"
                     ? departments.error
                     : "") ||
@@ -1009,10 +982,11 @@ export default function AddToBlacklist() {
               <FormField
                 label="Reason"
                 required
-                error={errors.reason}
+                error={formik.touched.reason && formik.errors.reason}
               >
                 <textarea
-                  value={form.reason}
+                  value={formik.values.reason}
+                  onBlur={() => markTouched("reason")}
                   onChange={(event) =>
                     updateField("reason", event.target.value)
                   }

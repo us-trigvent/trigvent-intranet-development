@@ -1,6 +1,8 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import axiosInstance from "../../api/axiosInstance";
 
+const BLACKLIST_DEFAULT_PER_PAGE = 25;
+
 const employeeRows = (payload) => {
   const rows = [
     payload?.data?.data,
@@ -45,24 +47,48 @@ export const fetchBlacklistEmployees = createAsyncThunk(
       });
 
       const payload = response.data;
+      if (payload?.success === false) {
+        return rejectWithValue(
+          payload.message || "Failed to load blacklist records."
+        );
+      }
 
-      const records = (Array.isArray(payload?.data) ? payload.data : []).map(
-        (item) => ({
+      const rows = Array.isArray(payload?.data)
+        ? payload.data
+        : Array.isArray(payload?.data?.data)
+          ? payload.data.data
+          : [];
+      const metadata = payload?.meta ?? payload?.data?.meta ?? {};
+
+      const records = rows.map((item) => ({
           ...item,
           referenceId: item.reference_id ?? "—",
           employee: item.name ?? "—",
           department: item.department?.name ?? "—",
           designation: item.designation?.name ?? "—",
           date: item.date_formatted ?? item.date ?? "—",
-        })
-      );
+      }));
+
+      const requestedPage = Number(params.page) || 1;
+      const requestedPerPage =
+        Number(params.per_page) || BLACKLIST_DEFAULT_PER_PAGE;
+      const currentPage = Number(metadata.current_page);
+      const perPage = Number(metadata.per_page);
+      const total = Number(metadata.total);
 
       return {
         records,
         pagination: {
-          page: Number(payload?.meta?.current_page ?? 1),
-          perPage: Number(payload?.meta?.per_page ?? PER_PAGE),
-          total: Number(payload?.meta?.total ?? 0),
+          page:
+            Number.isInteger(currentPage) && currentPage > 0
+              ? currentPage
+              : requestedPage,
+          perPage:
+            Number.isInteger(perPage) && perPage > 0
+              ? perPage
+              : requestedPerPage,
+          total:
+            Number.isFinite(total) && total >= 0 ? total : records.length,
         },
       };
     } catch (error) {
